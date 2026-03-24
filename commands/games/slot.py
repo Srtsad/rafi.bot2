@@ -9,7 +9,7 @@ from utils.cheat_control import apply_cheat
 
 router = Router()
 
-COOLDOWN = 5  # секунд между играми
+COOLDOWN = 5  # секунд
 
 
 @router.message(F.text.lower().startswith("спин"))
@@ -24,7 +24,7 @@ async def slot_cmd(message: types.Message):
     mention = await get_mention(user_id, user.first_name)
 
     # -------------------------
-    # ПРОВЕРКА СТАВКИ
+    # СТАВКА
     # -------------------------
     if len(args) < 2:
         await message.answer(f"{emoji.spin} {mention}, укажите ставку.")
@@ -68,46 +68,41 @@ async def slot_cmd(message: types.Message):
     player.inventory["last_slot"] = now
 
     # -------------------------
-    # СПИСЫВАЕМ СТАВКУ
+    # СПИСЫВАЕМ ДЕНЬГИ
     # -------------------------
     player.money -= bet
+    player.games_played += 1
     await save_player(player)
 
     # -------------------------
-    # АНИМАЦИЯ СЛОТА
+    # АНИМАЦИЯ
     # -------------------------
     await message.answer(f"{emoji.spin} {mention} крутит слот...")
-
-    slot_msg = await message.answer_dice(emoji="🎰")
+    await message.answer_dice(emoji="🎰")
 
     await asyncio.sleep(3)
 
     # -------------------------
-    # РАНДОМ
+    # РАНДОМ + ПОДКРУТКА
     # -------------------------
     roll = random.randint(1, 100)
 
-    player.games_played += 1
-
-    # Применяем подкрутку (распаковываем кортеж, игнорируем оставшуюся сумму)
+    # ВАЖНО: используем result!
     result, _ = apply_cheat(player.user_id, "slot", roll, lost_amount=bet)
+
     # -------------------------
-    # ЛОГИКА ИГРЫ
+    # ЛОГИКА
     # -------------------------
 
-    # полный проигрыш
-    if roll <= 40:
-
-        await save_player(player)
-
+    # ❌ ПРОИГРЫШ
+    if result <= 40:
         await message.answer(
             f"{mention}, вы проиграли {bet}$ {emoji.dfr}"
         )
         return
 
-    # маленький выигрыш
-    elif roll <= 70:
-
+    # 💰 x1.5
+    elif result <= 70:
         win = int(bet * 1.5)
         player.money += win
 
@@ -118,9 +113,8 @@ async def slot_cmd(message: types.Message):
         )
         return
 
-    # x2
-    elif roll <= 90:
-
+    # 💰 x2
+    elif result <= 90:
         win = bet * 2
         player.money += win
 
@@ -131,9 +125,8 @@ async def slot_cmd(message: types.Message):
         )
         return
 
-    # джекпот
-    elif roll <= 98:
-
+    # 🎰 ДЖЕКПОТ
+    elif result <= 98:
         win = bet * 3
         player.money += win
 
@@ -144,9 +137,8 @@ async def slot_cmd(message: types.Message):
         )
         return
 
-    # мегаджекпот
+    # 💎 МЕГА ДЖЕКПОТ
     else:
-
         win = bet * 5
         player.money += win
 
