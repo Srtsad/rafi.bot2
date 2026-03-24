@@ -10,7 +10,6 @@ from utils.cheat_control import apply_cheat
 router = Router()
 COOLDOWN = 5  # секунды между играми
 
-
 @router.message(F.text.regexp(r"^казино(\s+.*)?", flags=re.IGNORECASE))
 async def casino_cmd(message: types.Message):
     text = message.text.lower().strip()
@@ -64,19 +63,20 @@ async def casino_cmd(message: types.Message):
     if not player.inventory:
         player.inventory = {}
     player.inventory["last_casino"] = now
-    await save_player(player)
-
-    # 🎰 СЛУЧАЙНЫЙ РЕЗУЛЬТАТ
-    roll = random.randint(1, 100)
-    player.games_played += 1
 
     # 💸 сначала списываем ставку
     player.money -= bet
 
-    # Применяем подкрутку (распаковываем кортеж, игнорируем оставшуюся сумму)
-    result, _ = apply_cheat(player.user_id, "casino", roll, lost_amount=bet)
+    # 🎰 Случайный результат казино
+    roll = random.randint(1, 100)
+    player.games_played += 1
 
-    # 🎲 логика казино (игрок в среднем проигрывает)
+    # -------------------------
+    # Подкрутка
+    # -------------------------
+    roll = apply_cheat(player.user_id, roll, bet=bet)  # умный слив, теперь без lost_amount
+
+    # 🎲 логика казино
     if roll <= 15:  # 15% — полный слив
         win = 0
         text = f"{mention}, вы всё проиграли (x0) {emoji.dfd}"
@@ -85,7 +85,7 @@ async def casino_cmd(message: types.Message):
         win = int(bet * 0.5)
         text = f"{mention}, вы проиграли {bet - win}$ (x0.5) {emoji.dfr}"
 
-    elif roll <= 80:  # 30% — ничего не выиграл
+    elif roll <= 80:  # 30% — остался при своих
         win = bet
         text = f"{mention}, вы остались при своих (x1) {emoji.spin}"
 
@@ -104,8 +104,8 @@ async def casino_cmd(message: types.Message):
     if player.money < 0:
         player.money = 0
 
-    # 💾 сохраняем 1 раз
+    # 💾 сохраняем игрока
     await save_player(player)
 
-    # 📩 отправка
+    # 📩 отправка результата
     await message.answer(text)
