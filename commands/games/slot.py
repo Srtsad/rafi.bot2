@@ -12,7 +12,6 @@ COOLDOWN = 5  # секунд
 
 @router.message(F.text.lower().startswith("спин"))
 async def slot_cmd(message: types.Message):
-
     text = message.text.lower().strip()
     args = text.split()
     user = message.from_user
@@ -77,7 +76,7 @@ async def slot_cmd(message: types.Message):
     # -------------------------
     # ПОДКРУТКА
     # -------------------------
-    roll, _ = apply_cheat(player.user_id, "slot", None, lost_amount=bet)
+    roll = apply_cheat(player.user_id, slot_msg.dice.value, bet=bet)  # без lost_amount
 
     # Если подкрутка не активна — делаем случайный бросок
     if roll is None:
