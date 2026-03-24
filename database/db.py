@@ -4,8 +4,12 @@ from sqlalchemy.orm import sessionmaker
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql+asyncpg://postgres:artemtem0503@localhost:5432/bot_db"
+    "postgresql://postgres:XttjikfnGlZfKbclZgzNXTuXjsKsPQSi@trolley.proxy.rlwy.net:44061/railway"
 )
+
+# Заменяем на asyncpg префикс
+if DATABASE_URL.startswith("postgres://") or DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
 
 engine = create_async_engine(DATABASE_URL, echo=True)
 
