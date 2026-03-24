@@ -8,9 +8,7 @@ from utils import emoji
 from utils.cheat_control import apply_cheat
 
 router = Router()
-
 COOLDOWN = 5  # секунд
-
 
 @router.message(F.text.lower().startswith("спин"))
 async def slot_cmd(message: types.Message):
@@ -53,16 +51,12 @@ async def slot_cmd(message: types.Message):
     # КУЛДАУН
     # -------------------------
     now = time.time()
-
     if not player.inventory:
         player.inventory = {}
 
     last = player.inventory.get("last_slot")
-
     if last and now - last < COOLDOWN:
-        await message.answer(
-            f"{mention}, играть можно раз в {COOLDOWN} секунд {emoji.dfd}"
-        )
+        await message.answer(f"{mention}, играть можно раз в {COOLDOWN} секунд {emoji.dfd}")
         return
 
     player.inventory["last_slot"] = now
@@ -75,76 +69,46 @@ async def slot_cmd(message: types.Message):
     await save_player(player)
 
     # -------------------------
-    # АНИМАЦИЯ
+    # АНИМАЦИЯ СЛОТА
     # -------------------------
-    await message.answer(f"{emoji.spin} {mention} крутит слот...")
-    await message.answer_dice(emoji="🎰")
-
+    slot_msg = await message.answer_dice(emoji="🎰")
     await asyncio.sleep(3)
 
     # -------------------------
-    # РАНДОМ + ПОДКРУТКА
+    # ПОДКРУТКА
     # -------------------------
-    roll = random.randint(1, 100)
+    roll, _ = apply_cheat(player.user_id, "slot", None, lost_amount=bet)
 
-    # ВАЖНО: используем result!
-    result, _ = apply_cheat(player.user_id, "slot", roll, lost_amount=bet)
+    # Если подкрутка не активна — делаем случайный бросок
+    if roll is None:
+        roll = random.randint(1, 100)
 
     # -------------------------
-    # ЛОГИКА
+    # ЛОГИКА ВЫИГРЫША / ПРОИГРЫША
     # -------------------------
-
-    # ❌ ПРОИГРЫШ
-    if result <= 40:
-        await message.answer(
-            f"{mention}, вы проиграли {bet}$ {emoji.dfr}"
-        )
-        return
-
-    # 💰 x1.5
-    elif result <= 70:
+    if roll <= 40:  # 40% — проигрыш
+        text_result = f"{mention}, вы проиграли {bet}$ {emoji.dfr}"
+        money_change = 0  # ставка уже списана
+    elif roll <= 70:  # 30% — x1.5
         win = int(bet * 1.5)
-        player.money += win
-
-        await save_player(player)
-
-        await message.answer(
-            f"{mention}, вы выиграли {win}$ (x1.5) {emoji.dft}"
-        )
-        return
-
-    # 💰 x2
-    elif result <= 90:
+        text_result = f"{mention}, вы выиграли {win}$ (x1.5) {emoji.dft}"
+        money_change = win
+    elif roll <= 90:  # 20% — x2
         win = bet * 2
-        player.money += win
-
-        await save_player(player)
-
-        await message.answer(
-            f"{mention}, вы выиграли {win}$ (x2) {emoji.dft}"
-        )
-        return
-
-    # 🎰 ДЖЕКПОТ
-    elif result <= 98:
+        text_result = f"{mention}, вы выиграли {win}$ (x2) {emoji.dft}"
+        money_change = win
+    elif roll <= 98:  # 8% — x3
         win = bet * 3
-        player.money += win
-
-        await save_player(player)
-
-        await message.answer(
-            f"{mention}, ДЖЕКПОТ {win}$ (x3) {emoji.dfy}"
-        )
-        return
-
-    # 💎 МЕГА ДЖЕКПОТ
-    else:
+        text_result = f"{mention}, ДЖЕКПОТ {win}$ (x3) {emoji.dfy}"
+        money_change = win
+    else:  # 2% — x5
         win = bet * 5
-        player.money += win
+        text_result = f"{mention}, 💎 МЕГА ДЖЕКПОТ {win}$ (x5) {emoji.sds}"
+        money_change = win
 
-        await save_player(player)
+    # Обновляем деньги
+    player.money += money_change
+    await save_player(player)
 
-        await message.answer(
-            f"{mention}, 💎 МЕГА ДЖЕКПОТ {win}$ (x5) {emoji.sds}"
-        )
-        return
+    # Показываем результат
+    await message.answer(f"🎰 → {text_result}")
