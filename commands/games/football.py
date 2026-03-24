@@ -4,6 +4,7 @@ import re
 from aiogram import Router, types, F
 from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
+from utils.cheat_control import apply_cheat
 
 router = Router()
 COOLDOWN = 5  # секунды между ударами
@@ -57,7 +58,12 @@ async def football_cmd(message: types.Message):
     # Бросок мяча
     ball_msg = await message.answer_dice(emoji="⚽")
     await asyncio.sleep(3)
-    result = ball_msg.dice.value
+
+    # Исходный результат броска
+    raw_result = ball_msg.dice.value
+
+    # Применяем подкрутку (распаковываем кортеж, игнорируем оставшуюся сумму)
+    result, _ = apply_cheat(player.user_id, "football", raw_result, lost_amount=bet)
 
     player.games_played += 1
 
