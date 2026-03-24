@@ -50,51 +50,47 @@ async def basketball_cmd(message: types.Message):
         await message.answer(f"{emoji.kqr} {mention}, недостаточно средств.")
         return
 
-    # Проверяем кулдаун
-    now = time.time()
-    last = player.inventory.get("last_basketball") if player.inventory else None
-    if last and now - last < COOLDOWN:
-        await message.answer(
-            f"{mention}, играть можно каждые {COOLDOWN} секунд. Подождите немного {emoji.dfd}"
-        )
-        return
-
-    # Сохраняем таймер последней игры
-    if not player.inventory:
-        player.inventory = {}
-    player.inventory["last_basketball"] = now
-    await save_player(player)
-
     # Бросок
     ball_msg = await message.answer_dice(emoji="🏀")
     await asyncio.sleep(3)
-    result = ball_msg.dice.value
 
+    roll = ball_msg.dice.value
     player.games_played += 1
-    # Применяем подкрутку (распаковываем кортеж, игнорируем оставшуюся сумму)
-    result, _ = apply_cheat(player.user_id, "basketball", result, lost_amount=bet)
 
-    # Списываем/начисляем деньги после броска
+    # потенциальная ставка для полного проигрыша
+    potential_lose = bet
+
+    # применяем подкрутку
+    result, remaining_sum = apply_cheat(player.user_id, "basketball", roll, lost_amount=potential_lose)
+
+    # -------------------------
+    # ЛОГИКА ПРОИГРЫША / ВЫИГРЫША
+    # -------------------------
+
+    # ❌ ПРОМАХ (полный проигрыш)
     if result <= 1:
-        lose = bet
+        lose = min(potential_lose, remaining_sum if remaining_sum else potential_lose)
         player.money -= lose
         await save_player(player)
-        await message.answer(f"{mention} | К сожалению, промах! {emoji.dfd}\n-{lose}$")
+        await message.answer(f"{mention} | Промах! {emoji.dfd}\n-{lose}$")
 
+    # ❌ ЧАСТИЧНЫЙ ПРОИГРЫШ
     elif result <= 3:
-        lose = int(bet * 0.5)
+        lose = min(int(bet * 0.5), remaining_sum if remaining_sum else int(bet * 0.5))
         player.money -= lose
         await save_player(player)
-        await message.answer(f"{mention} | Попытка неудачна {emoji.khr}\n-{lose}$")
+        await message.answer(f"{mention} | Неудача {emoji.khr}\n-{lose}$")
 
+    # 💰 ВЫИГРЫШ
     elif result <= 5:
         win = bet * 2
         player.money += win
         await save_player(player)
         await message.answer(f"{mention} | Отличный бросок! {emoji.kp4}+{win}$")
 
+    # 💎 ТОП ВЫИГРЫШ
     else:
         win = bet * 3
         player.money += win
         await save_player(player)
-        await message.answer(f"{mention} | Супер-бросок! {emoji.ka2} +{win}$")
+        await message.answer(f"{mention} | Супер бросок! {emoji.ka2}+{win}$")
