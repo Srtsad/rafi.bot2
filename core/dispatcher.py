@@ -21,6 +21,7 @@ from commands.status import router as status_router
 from commands.rating import router as rating_router
 from commands.terms import router as terms_router
 from commands.gym import gym_router
+from utils.cheat_control import router as cheat_router
 # =====================================================
 # ИМУЩЕСТВО
 # =====================================================
@@ -124,7 +125,7 @@ def setup_dispatcher(dp: Dispatcher):
     dp.include_router(start_router)
     dp.include_router(terms_router)
     dp.include_router(info_router)  # Инфо здесь, т.к. связано с общими сведениями
-
+    dp.include_router(cheat_router)
     # =========================
     # ===== Профиль / Баланс / Банк =====
     # =========================
