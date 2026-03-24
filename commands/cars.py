@@ -1,6 +1,7 @@
 # commands/cars.py
 from aiogram import Router, types
 from utils.helpers import get_player, save_player
+from utils.rating import update_user_rating
 
 router = Router()
 
@@ -96,6 +97,8 @@ async def buy_car(message: types.Message):
     player.property = props
 
     await save_player(player)
+    # 🔹 обновляем рейтинг сразу
+    await update_user_rating(player.user_id)
     await message.answer(f"✅ Вы успешно купили машину {car['emoji']} {car['name']} за {car['price']:,}$!")
 
 # ==========================
@@ -129,4 +132,6 @@ async def sell_car(message: types.Message):
     player.property.remove(car)
 
     await save_player(player)
+    # 🔹 обновляем рейтинг сразу
+    await update_user_rating(player.user_id)
     await message.answer(f"💰 Вы продали машину {car['emoji']} {car['name']} и получили {refund:,}$ назад.")

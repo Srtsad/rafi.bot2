@@ -7,7 +7,7 @@ from sqlalchemy import select
 from database.models import async_session, User
 from utils import emoji
 
-router = Router()
+pressr_router = Router()
 
 # =========================
 # НАСТРОЙКИ
@@ -58,7 +58,7 @@ async def start_press_button(message: types.Message, chat_id: int):
 # КОМАНДА "ЖМИ"
 # =========================
 
-@router.message(F.text.lower() == "жми")
+@pressr_router.message(F.text.lower() == "жми")
 async def press_game_start(message: types.Message):
     chat_id = message.chat.id
 
@@ -99,7 +99,7 @@ async def press_game_start(message: types.Message):
 # НАЖАТИЕ КНОПКИ
 # =========================
 
-@router.callback_query(F.data.startswith("press_"))
+@pressr_router.callback_query(F.data.startswith("press_"))
 async def press_click(callback: CallbackQuery):
     try:
         chat_id = int(callback.data.split("_")[1])

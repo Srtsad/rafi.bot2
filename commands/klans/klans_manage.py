@@ -58,38 +58,6 @@ def rank_name(rank):
     names = {1: "Малый", 2: "Младший", 3: "Старший", 4: "Заместитель", 5: "Глава"}
     return names.get(rank, "Неизвестно")
 
-# ==========================
-# ТОП КЛАНОВ
-# ==========================
-@klans_manage_router.message(F.text.lower().contains("клан топ"))
-async def clan_top(message: types.Message):
-    async with async_session() as session:
-        result = await session.execute(select(Clan))
-        clans = result.scalars().all()
-
-    if not clans:
-        return await message.answer("⚠️ Кланов пока нет")
-
-    top = sorted(clans, key=lambda c: c.rating or 0, reverse=True)[:10]
-
-    lines = ["🏆 ТОП 10 КЛАНОВ", "━━━━━━━━━━━━━━━━━━━"]
-    medals = ["🥇", "🥈", "🥉"]
-
-    for i, c in enumerate(top, 1):
-        medal = medals[i-1] if i <= 3 else "⭐"
-        async with async_session() as session:
-            result = await session.execute(select(ClanMember).where(ClanMember.clan_id == c.id))
-            members = result.scalars().all()
-            member_count = len(members)
-
-        lines.append(
-            f"{medal} {i}. {c.name}\n"
-            f"📊 Рейтинг: {c.rating or 0}\n"
-            f"👥 Участников: {member_count}\n"
-            f"───────────────────"
-        )
-
-    await message.answer("\n".join(lines))
 
 # ==========================
 # СОЗДАТЬ КЛАН

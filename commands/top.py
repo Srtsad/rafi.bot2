@@ -2,47 +2,38 @@ from aiogram import Router, types
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from database.models import User, Duel, Clan, async_session
 from sqlalchemy import select, func
+from utils import emoji
 
 router = Router()
 
-# =========================
-# Топ охоты через базу
-# =========================
-LOOT_PRICES = {
-    "🥩 Мясо": 2000,
-    "🦴 Кости зверя": 2000,
-    "🪶 Перья": 2500,
-    "🪶 Перья беркута": 5500,
-    "🦌 Обычная шкура": 6000,
-    "🐗 Клык вепря": 10000,
-    "🐺 Шкура волка": 30000,
-    "🦅 Перо беркута": 20000,
-    "🐻 Коготь медведя": 30000,
-    "🦌 Рога оленя": 20000,
-    "🐻‍🦷 Зуб старого медведя": 90000,
-    "🐻‍🦴 Кость старого медведя": 95000,
-    "🐻‍🦷 Клык старого медведя": 100000,
-    "🐻‍🐾 Коготь старого медведя": 110000,
-    "🐻‍💀 Череп старого медведя": 115000,
-    "🐺👑 Шкура альфа-волка": 240000,
-    "🦌 Рога матёрого оленя": 200000,
-    "🐆 Шкура рыси": 170000,
-    "🦌 Сердце альфа-оленя": 170000,
-    "🦌❤️ Сердце вожака оленя": 110000,
-    "👁🐺 Глаз ночного волка": 130000,
-    "🦉 Череп совы": 120000,
-    "🦉 Череп лесной совы": 120000,
-    "👑 Голова альфа-волка": 200000,
-    "🩸 Белая Кровь": 1800000,
-    "🌑 Мех Безрыкого": 1300000,
-    "🫎 Рог Ракла": 1500000,
-    "🐻 Коготь Бурого": 1700000,
-    "👑 Клок шерсти Графа": 2500000,
-    "🐻‍❄️ Мех с лапы": 2100000,
-    "🐻 Шерсть Чёрного Клыка": 3200000
-}
+line = "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - "
 
-async def build_hunters_top():
+# =========================
+# Медали ТОП 10
+# =========================
+def medal(num):
+    medals = {
+        1: "🥇",
+        2: "🥈",
+        3: "🥉",
+        4: "🏅",
+        5: "🏅",
+        6: "🏅",
+        7: "🏅",
+        8: "🏅",
+        9: "🏅",
+        10: "🏅"
+    }
+    return medals.get(num, f"{num}.")
+
+# Получение ника
+def get_name(u):
+    return u.nickname or getattr(u, "tg_username", f"Игрок")
+
+# =========================
+# ТОП ОХОТЫ
+# =========================
+async def build_hunters_top(user_id=None):
     async with async_session() as session:
         result = await session.execute(select(User))
         users = result.scalars().all()
@@ -50,183 +41,242 @@ async def build_hunters_top():
     def hunt_score(u):
         loot = u.loot or {}
         return (
-            sum(loot.get(k, 0) for k in ["🐗 Клык вепря", "🐺 Шкура волка"]) +
-            sum(loot.get(k, 0) * 3 for k in ["👑 Голова альфа-волка"]) +
-            sum(loot.get(k, 0) * 5 for k in ["🩸 Белая Кровь"]) +
-            sum(loot.get(k, 0) * 7 for k in ["🐻 Шерсть Чёрного Клыка"])
+            loot.get("🐗 Клык вепря", 0) +
+            loot.get("👑 Голова альфа-волка", 0) * 3 +
+            loot.get("🩸 Белая Кровь", 0) * 5 +
+            loot.get("🐻 Шерсть Чёрного Клыка", 0) * 7
         )
 
-    top = sorted(users, key=hunt_score, reverse=True)[:10]
+    sorted_users = sorted(users, key=hunt_score, reverse=True)
+    top = sorted_users[:10]
 
-    text_msg = "🏆 <b>ТОП ОХОТНИКОВ</b>\n━━━━━━━━━━━━━━\n"
+    text_msg = f"{emoji.ty14} <b>ТОП ОХОТЫ</b>\n{line}\n<blockquote>\n"
+
     for i, u in enumerate(top, 1):
         loot = u.loot or {}
-        # Вместо упоминания просто показываем никнейм или telegram username
-        name = u.nickname or getattr(u, "tg_username", f"Игрок {u.user_id}")
+        name = get_name(u)
         text_msg += (
-            f"{i}️⃣ {name} — 🐺 Редкая ×{loot.get('🐗 Клык вепря',0)} | "
-            f"💎 Эпическая ×{loot.get('👑 Голова альфа-волка',0)} | "
-            f"💠 Мифическая ×{loot.get('🩸 Белая Кровь',0)} | "
-            f"🌟 Легендарная ×{loot.get('🐻 Шерсть Чёрного Клыка',0)}\n"
+            f"{medal(i)} <b>{name}</b>\n"
+            f"🐗 {loot.get('🐗 Клык вепря',0)} | "
+            f"👑 {loot.get('👑 Голова альфа-волка',0)} | "
+            f"🩸 {loot.get('🩸 Белая Кровь',0)} | "
+            f"🐻 {loot.get('🐻 Шерсть Чёрного Клыка',0)}\n\n"
         )
 
-    if not top:
-        text_msg += "Пока нет игроков\n"
-    text_msg += "━━━━━━━━━━━━━━\n💡 Чем больше редких и эпических трофеев — тем выше топ"
+    text_msg += "</blockquote>\n" + line
+
+    # Ваше место
+    if user_id:
+        rank = next((i + 1 for i, u in enumerate(sorted_users) if u.user_id == user_id), None)
+        if rank:
+            text_msg += f"\n<b>Ваше место:</b> {rank}"
+
     return text_msg
 
 # =========================
-# Топ по деньгам
+# ТОП ДЕНЕГ
 # =========================
-async def build_forbes_top():
+async def build_money_top(user_id=None):
     async with async_session() as session:
-        result = await session.execute(
-            select(User).where(User.money > 0).order_by(User.money.desc()).limit(10)
-        )
+        result = await session.execute(select(User))
         users = result.scalars().all()
 
-    text_msg = "💰 <b>ТОП 10 FORBES</b>\n\n"
-    if not users:
-        text_msg += "Пока нет игроков с деньгами"
-        return text_msg
-    for i, u in enumerate(users, 1):
-        name = u.nickname or getattr(u, "tg_username", f"Игрок {u.user_id}")
-        money = u.money
-        text_msg += f"{i}. {name} — {money:,}$\n"
+    sorted_users = sorted([u for u in users if u.money > 0], key=lambda u: u.money, reverse=True)
+    top = sorted_users[:10]
+
+    text_msg = f"{emoji.ty15} <b>ТОП БОГАЧЕЙ</b>\n{line}\n<blockquote>\n"
+
+    for i, u in enumerate(top, 1):
+        name = get_name(u)
+        money = "{:,}".format(u.money).replace(",", ".")
+        text_msg += (
+            f"{medal(i)} <b>{name}</b>\n"
+            f"💵 {money}$\n\n"
+        )
+
+    text_msg += "</blockquote>\n" + line
+
+    # Ваше место
+    if user_id:
+        rank = next((i + 1 for i, u in enumerate(sorted_users) if u.user_id == user_id), None)
+        if rank:
+            text_msg += f"\n<b>Ваше место:</b> {rank}"
+
     return text_msg
 
 # =========================
-# Топ по играм
+# ТОП ИГР
 # =========================
-async def build_games_top():
+async def build_games_top(user_id=None):
     async with async_session() as session:
-        result = await session.execute(
-            select(User).where(User.games_played > 0).order_by(User.games_played.desc()).limit(10)
-        )
+        result = await session.execute(select(User))
         users = result.scalars().all()
 
-    text_msg = "🏆 <b>ТОП 10 ИГРОКОВ ПО КОЛИЧЕСТВУ ИГР</b> 🏆\n\n"
-    if not users:
-        text_msg += "Пока нет игроков"
-        return text_msg
-    for i, u in enumerate(users, 1):
-        name = u.nickname or getattr(u, "tg_username", f"Игрок {u.user_id}")
-        games = u.games_played
-        text_msg += f"{i}. {name} — 🎲 {games} игр\n"
+    sorted_users = sorted([u for u in users if u.games_played > 0], key=lambda u: u.games_played, reverse=True)
+    top = sorted_users[:10]
+
+    text_msg = f"{emoji.ty16} <b>ТОП ИГРОКОВ</b>\n{line}\n<blockquote>\n"
+
+    for i, u in enumerate(top, 1):
+        name = get_name(u)
+        text_msg += (
+            f"{medal(i)} <b>{name}</b>\n"
+            f"🎲 Игр сыграно: {u.games_played}\n\n"
+        )
+
+    text_msg += "</blockquote>\n" + line
+
+    # Ваше место
+    if user_id:
+        rank = next((i + 1 for i, u in enumerate(sorted_users) if u.user_id == user_id), None)
+        if rank:
+            text_msg += f"\n<b>Ваше место:</b> {rank}"
+
     return text_msg
 
 # =========================
-# Топ дуэлей через базу
+# ТОП ДУЭЛЕЙ
 # =========================
-async def build_duel_top():
+async def build_duel_top(user_id=None):
     async with async_session() as session:
         result = await session.execute(
             select(Duel.p1.label("winner"), func.count(Duel.id).label("wins"))
-            .where(
-                (Duel.status == "end") &
-                (Duel.p2 != None)
-            )
+            .where((Duel.status == "end") & (Duel.p2 != None))
             .group_by(Duel.p1)
             .order_by(func.count(Duel.id).desc())
-            .limit(10)
         )
-        top = result.all()
+        top_data = result.all()
 
-    if not top:
-        return "⚔️ Нет побед в дуэлях"
+        users_result = await session.execute(select(User))
+        users = {u.user_id: u for u in users_result.scalars().all()}
 
-    text_msg = "🏆 <b>ТОП ДУЭЛЯНТОВ</b>\n━━━━━━━━━━━━━━\n"
-    for i, (uid, wins) in enumerate(top, 1):
-        text_msg += f"{i}. Игрок {uid} — {wins} побед\n"
+    text_msg = f"{emoji.ty17} <b>ТОП ДУЭЛЕЙ</b>\n{line}\n<blockquote>\n"
+
+    for i, (uid, wins) in enumerate(top_data[:10], 1):
+        user = users.get(uid)
+        name = get_name(user) if user else "Игрок"
+        text_msg += (
+            f"{medal(i)} <b>{name}</b>\n"
+            f"🏆 Побед: {wins}\n\n"
+        )
+
+    text_msg += "</blockquote>\n" + line
+
+    # Ваше место
+    if user_id:
+        rank = next((i + 1 for i, (uid, _) in enumerate(top_data) if uid == user_id), None)
+        if rank:
+            text_msg += f"\n<b>Ваше место:</b> {rank}"
+
     return text_msg
 
 # =========================
-# Топ кланов
+# ТОП КЛАНОВ
 # =========================
-async def build_clans_top():
+async def build_clans_top(user_clan_id=None):
     async with async_session() as session:
-        result = await session.execute(
-            select(Clan).order_by(Clan.rating.desc()).limit(10)
-        )
+        result = await session.execute(select(Clan).order_by(Clan.rating.desc()))
         clans = result.scalars().all()
 
-    if not clans:
-        return "🏰 Пока нет кланов"
+    text_msg = f"{emoji.ty18} <b>ТОП КЛАНОВ</b>\n{line}\n<blockquote>\n"
 
-    text_msg = "🏰 <b>ТОП 10 КЛАНОВ</b>\n━━━━━━━━━━━━━━\n"
-    for i, c in enumerate(clans, 1):
-        text_msg += f"{i}. {c.name} — 💎 Репутация: {c.rating} | 🏆 Победы: {c.wins}\n"
+    for i, c in enumerate(clans[:10], 1):
+        text_msg += (
+            f"{medal(i)} <b>{c.name}</b>\n"
+            f"💎 Рейтинг: {c.rating} | 🏆 Побед: {c.wins}\n\n"
+        )
+
+    text_msg += "</blockquote>\n" + line
+
+    # Ваше место
+    if user_clan_id:
+        rank = next((i + 1 for i, c in enumerate(clans) if c.id == user_clan_id), None)
+        if rank:
+            text_msg += f"\n<b>Ваше место:</b> {rank}"
+
     return text_msg
 
 # =========================
-# Клавиатура топов
+# КНОПКИ
 # =========================
 def top_keyboard():
-    kb = InlineKeyboardMarkup(
+    return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(text="🏹 Топ охоты", callback_data="top_hunters"),
-                InlineKeyboardButton(text="🎮 Топ игр", callback_data="top_games")
+                InlineKeyboardButton(text="🏹 Охота", callback_data="top_hunters"),
+                InlineKeyboardButton(text="🎮 Игры", callback_data="top_games")
             ],
             [
-                InlineKeyboardButton(text="💰 Форбс", callback_data="top_forbes"),
-                InlineKeyboardButton(text="⚔️ Топ дуэлей", callback_data="top_duels")
+                InlineKeyboardButton(text="💰 Деньги", callback_data="top_money"),
+                InlineKeyboardButton(text="⚔️ Дуэли", callback_data="top_duels")
             ],
             [
-                InlineKeyboardButton(text="🏰 Топ кланов", callback_data="top_clans")
+                InlineKeyboardButton(text="🏰 Кланы", callback_data="top_clans")
             ]
         ]
     )
-    return kb
 
 # =========================
-# Команды через текст
+# КОМАНДА ТОП
 # =========================
-@router.message(lambda m: m.text.lower() == "топы")
+@router.message(lambda m: m.text.lower() == "топ")
 async def show_top_menu(message: types.Message):
-    await message.answer("Выберите топ:", reply_markup=top_keyboard())
+    await message.answer("<b>🏆 Выберите список топ игроков проекта:</b>", reply_markup=top_keyboard())
 
-@router.message(lambda m: m.text.lower() in ["форбс", "топ денег"])
-async def text_forbes(message: types.Message):
-    text_msg = await build_forbes_top()
-    await message.answer(text_msg, parse_mode="HTML")
+# Отдельные команды
+@router.message(lambda m: m.text.lower() == "топ охоты")
+async def cmd_top_hunt(message: types.Message):
+    await message.answer(await build_hunters_top(user_id=message.from_user.id), parse_mode="HTML")
 
-@router.message(lambda m: m.text.lower() in ["топ игр", "топ игры"])
-async def text_games(message: types.Message):
-    text_msg = await build_games_top()
-    await message.answer(text_msg, parse_mode="HTML")
+@router.message(lambda m: m.text.lower() == "форбс")
+async def cmd_top_money(message: types.Message):
+    await message.answer(await build_money_top(user_id=message.from_user.id), parse_mode="HTML")
 
-@router.message(lambda m: m.text.lower() in ["топ охоты", "топ охотников"])
-async def text_hunters(message: types.Message):
-    text_msg = await build_hunters_top()
-    await message.answer(text_msg, parse_mode="HTML")
+@router.message(lambda m: m.text.lower() == "топ игр")
+async def cmd_top_games(message: types.Message):
+    await message.answer(await build_games_top(user_id=message.from_user.id), parse_mode="HTML")
 
-@router.message(lambda m: m.text.lower() in ["топ дуэлей", "дуэли"])
-async def text_duels(message: types.Message):
-    text_msg = await build_duel_top()
-    await message.answer(text_msg, parse_mode="HTML")
+@router.message(lambda m: m.text.lower() == "топ дуэлей")
+async def cmd_top_duels(message: types.Message):
+    await message.answer(await build_duel_top(user_id=message.from_user.id), parse_mode="HTML")
 
-@router.message(lambda m: m.text.lower() in ["топ кланов", "кланы"])
-async def text_clans(message: types.Message):
-    text_msg = await build_clans_top()
-    await message.answer(text_msg, parse_mode="HTML")
+@router.message(lambda m: m.text.lower() == "топ клан")
+async def cmd_top_clan(message: types.Message):
+    # Получаем клан пользователя
+    async with async_session() as session:
+        result = await session.execute(select(User).where(User.user_id == message.from_user.id))
+        user = result.scalar()
+        clan_id = user.clan_id if user else None
+    await message.answer(await build_clans_top(user_clan_id=clan_id), parse_mode="HTML")
 
 # =========================
-# Кнопки топов
+# CALLBACK
 # =========================
 @router.callback_query(lambda c: c.data.startswith("top_"))
 async def callback_top(cb: CallbackQuery):
     data = cb.data
-    text_msg = ""
+    user_id = cb.from_user.id
+
     if data == "top_hunters":
-        text_msg = await build_hunters_top()
+        text_msg = await build_hunters_top(user_id=user_id)
     elif data == "top_games":
-        text_msg = await build_games_top()
-    elif data == "top_forbes":
-        text_msg = await build_forbes_top()
+        text_msg = await build_games_top(user_id=user_id)
+    elif data == "top_money":
+        text_msg = await build_money_top(user_id=user_id)
     elif data == "top_duels":
-        text_msg = await build_duel_top()
+        text_msg = await build_duel_top(user_id=user_id)
     elif data == "top_clans":
-        text_msg = await build_clans_top()
-    await cb.message.edit_text(text_msg, parse_mode="HTML", reply_markup=top_keyboard())
+        # Получаем клан пользователя
+        async with async_session() as session:
+            result = await session.execute(select(User).where(User.user_id == user_id))
+            user = result.scalar()
+            clan_id = user.clan_id if user else None
+        text_msg = await build_clans_top(user_clan_id=clan_id)
+
+    await cb.message.edit_text(
+        text_msg,
+        parse_mode="HTML",
+        reply_markup=top_keyboard()
+    )
+
     await cb.answer()

@@ -1,64 +1,161 @@
-from aiogram import Router, types
+from aiogram import Router, types, F
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from database.models import User
 from database.db import async_session
+import random
 
 router = Router()
 
-# ===== РП действия =====
+# =====================================================
+# 🎭 RP ДЕЙСТВИЯ ПО КАТЕГОРИЯМ (ОДНО СЛОВО)
+# =====================================================
+
 RP_ACTIONS = {
-    "дать пять": "дал(-а) пять",
-    "испугать": "испугал(-а)",
-    "извиниться": "извинился(-ась) перед",
-    "кусь": "сделал(-а) кусь",
-    "обнять": "обнял(-а)",
-    "поздравить": "поздравил(-а)",
-    "поцеловать": "поцеловал(-а)",
-    "прижать": "прижал(-а)",
-    "пожать руку": "пожал(-а) руку",
-    "похвалить": "похвалил(-а)",
-    "погладить": "погладил(-а)",
-    "дать по лбу": "дал(-а) по лбу",
-    "пнуть": "пнул(-а)",
-    "покормить": "покормил(-а)",
-    "ущипнуть": "ущипнул(-а)",
-    "ударить": "ударил(-а)",
-    "укусить": "укусил(-а)",
-    "шлепнуть": "шлепнул(-а)",
-    "убить": "убил(-а)",
-    "казнить": "казнил(-а)",
-    "воскресить": "воскресил(-а)",
-    "изыди": "изгнал(-а)",
-    "фейерверк": "запустил(-а) фейерверк с",
-    "санки": "катался(-ась) на санках с",
-    "сугроб": "нырнул(-а) в сугроб вместе с",
+
+    "love": {
+        "поцеловать": ["💋 поцеловал(-а)"],
+        "обнять": ["🤗 обнял(-а)"],
+        "прижать": ["💞 прижал(-а)"],
+        "погладить": ["😊 погладил(-а)"],
+        "любить": ["❤️ любит"],
+        "лизнуть": ["👅 лизнул(-а)"],
+        "трахнуть": ["🔥 трахнул(-а)"],
+        "изнасиловать": ["😈 изнасиловал(-а)"],
+    },
+
+    "friends": {
+        "похвалить": ["🌟 похвалил(-а)"],
+        "поздравить": ["🎉 поздравил(-а)"],
+        "покормить": ["🍕 покормил(-а)"],
+        "угостить": ["☕ угостил(-а)"],
+        "помочь": ["🛠 помог(-ла)"],
+        "подарить": ["🎁 подарил(-а)"],
+    },
+
+    "evil": {
+        "ударить": ["👊 ударил(-а)"],
+        "пнуть": ["🦶 пнул(-а)"],
+        "укусить": ["🐺 укусил(-а)"],
+        "шлепнуть": ["🖐 шлепнул(-а)"],
+        "украсть": ["👜 украл(-а)"],
+    },
+
+    "fun": {
+        "кусь": ["🐾 сделал(-а) кусь"],
+        "испугать": ["👻 испугал(-а)"],
+        "рассмешить": ["😂 рассмешил(-а)"],
+        "облить": ["💦 облил(-а)"],
+        "щекотать": ["😆 защекотал(-а)"],
+    },
+
+    "magic": {
+        "заколдовать": ["🧙 заколдовал(-а)"],
+        "заморозить": ["🧊 заморозил(-а)"],
+        "сжечь": ["🔥 сжег(-ла)"],
+        "воскресить": ["✨ воскресил(-а)"],
+        "телепортировать": ["🌀 телепортировал(-а)"],
+    },
+
+    "fight": {
+        "атаковать": ["⚔️ атаковал(-а)"],
+        "защитить": ["🛡 защитил(-а)"],
+        "выстрелить": ["🔫 выстрелил(-а)"],
+        "взорвать": ["💣 взорвал(-а)"],
+        "нокаутировать": ["🥊 нокаутировал(-а)"],
+    }
 }
 
-# ----------------------
-# Список команд РП
-# ----------------------
-@router.message(lambda m: m.text and m.text.lower() in ["рп", "рп команды"])
-async def rp_list(message: types.Message):
-    text = "🎭 <b>РП команды</b>\n\n"
-    text += "Использование:\n"
-    text += "• ответом на сообщение\n"
-    text += "• или: <code>действие @username</code>\n\n"
-    text += "🗂 <b>Доступные действия:</b>\n"
+# Собираем список всех команд
+ALL_ACTIONS = {}
+for category in RP_ACTIONS.values():
+    ALL_ACTIONS.update(category)
 
-    for i, cmd in enumerate(RP_ACTIONS.keys(), 1):
-        text += f"{i}) {cmd}\n"
+# =====================================================
+# 🎛 КНОПКИ
+# =====================================================
 
-    await message.answer(text, parse_mode="HTML")
+def rp_categories_kb():
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="❤️ Любовные", callback_data="rp_love")],
+        [InlineKeyboardButton(text="🟢 Дружеские", callback_data="rp_friends")],
+        [InlineKeyboardButton(text="😈 Злые", callback_data="rp_evil")],
+        [InlineKeyboardButton(text="😂 Смешные", callback_data="rp_fun")],
+        [InlineKeyboardButton(text="🧙 Магия", callback_data="rp_magic")],
+        [InlineKeyboardButton(text="⚔️ Боевые", callback_data="rp_fight")],
+    ])
+    return kb
 
 
-# ----------------------
-# Получение или создание игрока (async)
-# ----------------------
+def back_kb():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⬅️ Назад", callback_data="rp_back")]
+    ])
+
+# =====================================================
+# 📜 МЕНЮ РП
+# =====================================================
+
+@router.message(F.text.lower() == "рп")
+async def rp_menu(message: types.Message):
+    await message.answer(
+        "🎭 <b>RP меню</b>\n\nВыберите категорию:",
+        parse_mode="HTML",
+        reply_markup=rp_categories_kb()
+    )
+
+# =====================================================
+# 🔙 НАЗАД
+# =====================================================
+
+@router.callback_query(F.data == "rp_back")
+async def rp_back(callback: types.CallbackQuery):
+    await callback.message.edit_text(
+        "🎭 <b>RP меню</b>\n\nВыберите категорию:",
+        parse_mode="HTML",
+        reply_markup=rp_categories_kb()
+    )
+
+# =====================================================
+# 📜 СПИСОК КОМАНД
+# =====================================================
+
+@router.callback_query(F.data.startswith("rp_"))
+async def rp_category(callback: types.CallbackQuery):
+    category = callback.data.split("_")[1]
+
+    if category not in RP_ACTIONS:
+        return
+
+    commands = RP_ACTIONS[category]
+
+    text = "🎭 <b>Список RP команд</b>\n\n"
+    text += "<blockquote>\n"
+
+    for cmd in commands:
+        text += f"▫️ <code>{cmd}</code>\n"
+
+    text += "</blockquote>\n"
+    text += "💡 Использование:\n"
+    text += "<code>обнять @user</code>\n"
+    text += "или ответом на сообщение"
+
+    await callback.message.edit_text(
+        text,
+        parse_mode="HTML",
+        reply_markup=back_kb()
+    )
+
+# =====================================================
+# 👤 ПОЛЬЗОВАТЕЛЬ
+# =====================================================
+
 async def get_or_create_user(user):
     async with async_session() as session:
         result = await session.execute(
             User.__table__.select().where(User.user_id == user.id)
         )
         player = result.fetchone()
+
         if not player:
             player = User(
                 user_id=user.id,
@@ -68,12 +165,13 @@ async def get_or_create_user(user):
             session.add(player)
             await session.commit()
             await session.refresh(player)
+
         return player
 
+# =====================================================
+# 🔎 ПОИСК ИГРОКА
+# =====================================================
 
-# ----------------------
-# Поиск игрока по нику / username / tg_username
-# ----------------------
 async def find_player_by_name(name: str):
     async with async_session() as session:
         name = name.lower().lstrip("@").strip()
@@ -87,14 +185,14 @@ async def find_player_by_name(name: str):
         player = result.fetchone()
         return player
 
+# =====================================================
+# 🎭 РП ДЕЙСТВИЕ
+# =====================================================
 
-# ----------------------
-# Обработчик РП
-# ----------------------
-@router.message(lambda m: m.text and m.text.lower().split()[0] in RP_ACTIONS)
+@router.message(lambda m: m.text and m.text.lower().split()[0] in ALL_ACTIONS)
 async def rp_action(message: types.Message):
     action_key = message.text.lower().split()[0]
-    action_text = RP_ACTIONS[action_key]
+    action_text = random.choice(ALL_ACTIONS[action_key])
 
     from_player = await get_or_create_user(message.from_user)
     from_name = from_player.nickname or from_player.username or message.from_user.first_name
@@ -103,12 +201,10 @@ async def rp_action(message: types.Message):
     target_player = None
     target_user_id = None
 
-    # ===== ответом на сообщение =====
     if message.reply_to_message:
         reply_user = message.reply_to_message.from_user
         target_player = await get_or_create_user(reply_user)
         target_user_id = reply_user.id
-    # ===== через @username или ник =====
     else:
         parts = message.text.split(maxsplit=1)
         if len(parts) >= 2:
@@ -116,11 +212,16 @@ async def rp_action(message: types.Message):
             target_user_id = target_player.user_id if target_player else None
 
     if not target_player:
-        await message.answer("❌ Укажите цель: ответом или @username/ник из базы")
+        await message.answer("❌ Укажите цель: ответом или @username")
         return
 
     target_name = target_player.nickname or target_player.username or "Игрок"
     target_mention = f'<a href="tg://user?id={target_user_id}">{target_name}</a>'
 
-    text = f"{from_mention} {action_text} {target_mention}"
-    await message.answer(text, parse_mode="HTML")
+    text = f"💬 <blockquote>{from_mention} {action_text} {target_mention}</blockquote>"
+
+    await message.answer(
+        text,
+        parse_mode="HTML",
+        reply_to_message_id=message.message_id
+    )

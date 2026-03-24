@@ -1,7 +1,7 @@
 # commands/yachts.py
 from aiogram import Router, types
 from utils.helpers import get_player, save_player
-
+from utils.rating import update_user_rating
 router = Router()
 
 # нормализация текста (ё=е)
@@ -79,6 +79,8 @@ async def buy_yacht(message: types.Message):
     player.property = props
 
     await save_player(player)
+    # 🔹 обновляем рейтинг сразу
+    await update_user_rating(player.user_id)
     await message.answer(f"✅ Вы успешно купили яхту {yacht['emoji']} {yacht['name']} за {yacht['price']:,}$!")
 
 # ==========================
@@ -110,4 +112,6 @@ async def sell_yacht(message: types.Message):
     player.property.remove(yacht)
 
     await save_player(player)
+    # 🔹 обновляем рейтинг сразу
+    await update_user_rating(player.user_id)
     await message.answer(f"💰 Вы продали яхту {yacht['emoji']} {yacht['name']} и получили {refund:,}$ назад.")

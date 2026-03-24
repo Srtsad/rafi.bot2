@@ -99,7 +99,8 @@ class User(Base):
     # Лимиты переводов
     limit_sent = Column(BigInteger, default=0)
     limit_reset = Column(String, default="")
-
+    tax_debt = Column(BigInteger, default=0)  # долг по налогам
+    last_tax = Column(TIMESTAMP, nullable=True)  # когда начисляли налог
     # ==============================
     # Спортзал
     # ==============================

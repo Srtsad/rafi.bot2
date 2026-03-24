@@ -1,7 +1,7 @@
 # commands/planes.py
 from aiogram import Router, types
 from utils.helpers import get_player, save_player
-
+from utils.rating import update_user_rating
 router = Router()
 
 # нормализация текста (ё=е)
@@ -68,6 +68,8 @@ async def buy_plane(message: types.Message):
     player.property = props
 
     await save_player(player)
+    # 🔹 обновляем рейтинг сразу
+    await update_user_rating(player.user_id)
     await message.answer(f"✅ Вы успешно купили самолёт {plane['name']} за {plane['price']:,}$!")
 
 # ==========================
@@ -99,4 +101,6 @@ async def sell_plane(message: types.Message):
     player.property.remove(plane)
 
     await save_player(player)
+    # 🔹 обновляем рейтинг сразу
+    await update_user_rating(player.user_id)
     await message.answer(f"💰 Вы продали самолёт {plane['name']} и получили {refund:,}$ назад.")

@@ -8,6 +8,7 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from sqlalchemy import select
 from database.models import async_session, User, Business
 from utils.helpers import get_mention
+from utils.rating import update_user_rating
 
 vape_router = Router()
 
@@ -200,6 +201,8 @@ async def buy_vape(message: types.Message):
         )
         session.add(biz)
         await session.commit()
+        # 🔹 обновляем рейтинг сразу
+        await update_user_rating(player.user_id)
     await message.answer("💨 Вейпшоп куплен! Используйте 'Мой вейпшоп'")
 
 @vape_router.message(F.text.lower() == "мой вейпшоп")
@@ -227,6 +230,8 @@ async def sell_vape(message: types.Message):
         player.money += refund
         await session.delete(biz)
         await session.commit()
+        # 🔹 обновляем рейтинг сразу
+        await update_user_rating(player.user_id)
     await message.answer(f"💨 Вейпшоп продан! Вы получили {refund:,}$")
 
 # ======================

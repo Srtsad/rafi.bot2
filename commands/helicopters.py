@@ -1,7 +1,7 @@
 # commands/helicopters.py
 from aiogram import Router, types
 from utils.helpers import get_player, save_player
-
+from utils.rating import update_user_rating
 router = Router()
 
 # нормализация текста (ё=е)
@@ -79,6 +79,8 @@ async def buy_helicopter(message: types.Message):
     player.property = props
 
     await save_player(player)
+    # 🔹 обновляем рейтинг сразу
+    await update_user_rating(player.user_id)
     await message.answer(f"✅ Вы успешно купили вертолёт {heli['emoji']} {heli['name']} за {heli['price']:,}$!")
 
 # ==========================
@@ -110,4 +112,6 @@ async def sell_helicopter(message: types.Message):
     player.property.remove(heli)
 
     await save_player(player)
+    # 🔹 обновляем рейтинг сразу
+    await update_user_rating(player.user_id)
     await message.answer(f"💰 Вы продали вертолёт {heli['emoji']} {heli['name']} и получили {refund:,}$ назад.")

@@ -6,7 +6,8 @@ from aiogram import Dispatcher
 from core.bot import bot
 from core.dispatcher import setup_dispatcher
 
-from database.models import init_db  # асинхронное создание таблиц
+from database.models import init_db
+from utils.rating import update_all_ratings  # ✅ добавили
 
 CHAT_ID = -1003392460122  # ID чата для уведомления
 
@@ -22,9 +23,21 @@ async def main():
     print("🚀 Статус: ONLINE")
     print("💬 Ожидаю сообщения...\n")
 
-    # создаём таблицы асинхронно
-    await init_db()  # <- здесь обязательно await
+    # =========================
+    # ИНИЦИАЛИЗАЦИЯ БД
+    # =========================
+    await init_db()
 
+    # =========================
+    # ПЕРЕСЧЁТ РЕЙТИНГА ВСЕМ
+    # =========================
+    print("🔄 Пересчитываю рейтинг всем игрокам...")
+    await update_all_ratings()
+    print("✅ Рейтинг обновлён")
+
+    # =========================
+    # DISPATCHER
+    # =========================
     dp = Dispatcher(bot=bot)
     setup_dispatcher(dp)
 

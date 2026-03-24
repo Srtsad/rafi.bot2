@@ -1,7 +1,7 @@
 # commands/phones.py
 from aiogram import Router, types
 from utils.helpers import get_player, save_player
-
+from utils.rating import update_user_rating
 router = Router()
 
 # нормализация текста (ё=е)
@@ -103,6 +103,8 @@ async def buy_phone(message: types.Message):
     player.property = props
 
     await save_player(player)
+    # 🔹 обновляем рейтинг сразу
+    await update_user_rating(player.user_id)
     await message.answer(f"✅ Вы успешно купили телефон 📱 {phone['name']} за {phone['price']:,}$!")
 
 # ==========================
@@ -134,4 +136,6 @@ async def sell_phone(message: types.Message):
     player.property.remove(phone)
 
     await save_player(player)
+    # 🔹 обновляем рейтинг сразу
+    await update_user_rating(player.user_id)
     await message.answer(f"💰 Вы продали телефон 📱 {phone['name']} и получили {refund:,}$ назад.")

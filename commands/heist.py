@@ -3,11 +3,12 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 import random
 from datetime import datetime, timedelta
 import asyncio
-
+from utils import emoji
+from html import escape
 from utils.helpers import get_player, save_player, get_mention
 
 router = Router()
-
+line = "- - - - - - - - - - - - - - - - - - - - - - - - - - - - "
 HEIST_COOLDOWN = 24
 JAIL_HOURS = 2
 
@@ -30,30 +31,27 @@ async def heist_router(message: types.Message):
     text = message.text.lower()
 
     if text == "ограбление":
-        await message.answer(
-            """
-🕵 <b>Ограбления</b>
+        text_msg = (
 
-Команды:
-
-🏪 ограбить магазин  
-🏛 ограбить мэрию  
-🏦 ограбить банк  
-🎰 ограбить казино  
-
-👥 Ограбление с другом (ответьте на сообщение):
-<code>ограбить банк</code>
-
-⚠ Возможные события:
-• успех 💰
-• сигнализация 🚨
-• тюрьма 🚓
-• джекпот 💎
-
-⏳ Кулдаун: 24 часа
-""",
-            parse_mode="HTML"
+            f"{escape('💰')} <b>Ограбления</b>\n"
+            f"{line}\n\n"
+            f"<b>Команды ограблений:</b>\n"
+            f"🏪 <b>ограбить магазин</b>\n"
+            f"🏛 <b>ограбить мэрию</b>\n"
+            f"🏦 <b>ограбить банк</b>\n"
+            f"🎰 <b>ограбить казино</b>\n\n"
+            f"👥 <b>С другом:</b>\n"
+            f"<code>ограбить банк</code>\n\n"
+            f"{line}\n\n"
+            f"<b>Возможные события:</b>\n"
+            f"• успех 💰\n"
+            f"• сигнализация 🚨\n"
+            f"• тюрьма 🚓\n"
+            f"• джекпот 💎\n\n"
+            f"{line}\n"
+            f"⏳ <b>Кулдаун:</b> 24 часа"
         )
+        await message.answer(text_msg, parse_mode="HTML")
         return
 
     parts = text.split()
@@ -84,7 +82,7 @@ async def heist_router(message: types.Message):
             h = remain.seconds // 3600
             m = (remain.seconds % 3600) // 60
             await message.answer(
-                f"🚓 {mention}, вы в тюрьме!\n⏳ Осталось {h}ч {m}м",
+                f"{emoji.ty24} {mention}, вы в тюрьме!\n{emoji.ty23} Осталось {h}ч {m}м",
                 parse_mode="HTML"
             )
             return
@@ -97,7 +95,7 @@ async def heist_router(message: types.Message):
             h = remain.seconds // 3600
             m = (remain.seconds % 3600) // 60
             await message.answer(
-                f"⏳ {mention}, вы уже грабили!\nОсталось {h}ч {m}м",
+                f"{emoji.ty23} {mention}, вы уже грабили!\nОсталось {h}ч {m}м",
                 parse_mode="HTML"
             )
             return
@@ -106,6 +104,15 @@ async def heist_router(message: types.Message):
     if message.reply_to_message:
         invited_user = message.reply_to_message.from_user
         invited_id = invited_user.id
+
+        invited_player = await get_player(invited_id)
+
+        # Проверка кулдауна у друга
+        if invited_player.last_heist:
+            next_heist = invited_player.last_heist + timedelta(hours=HEIST_COOLDOWN)
+            if now < next_heist:
+                await message.answer("🥶 У напарника ещё кулдаун на ограбление")
+                return
 
         keyboard = InlineKeyboardMarkup(
             inline_keyboard=[
@@ -130,7 +137,7 @@ async def heist_router(message: types.Message):
         }
 
         await message.answer(
-            f"👥 {mention} предлагает {await get_mention(invited_id)} ограбить {target}",
+            f"{emoji.ty25} {mention} предлагает {await get_mention(invited_id)} ограбить {target}",
             reply_markup=keyboard,
             parse_mode="HTML"
         )
@@ -153,7 +160,7 @@ async def heist_timeout(owner_id):
         invited = data["invited"]
         invited_mention = await get_mention(invited)
         await msg.reply(
-            f"❌ {invited_mention} не подтвердил участие в ограблении."
+            f"{emoji.ty26} {invited_mention} не подтвердил участие в ограблении."
         )
         del pending_heists[owner_id]
 
@@ -164,27 +171,31 @@ async def heist_timeout(owner_id):
 async def process_heist(message, player, target):
     mention = await get_mention(player.user_id)
     data = HEISTS[target]
-    player.last_heist = datetime.utcnow()
+
+    now = datetime.utcnow()
+    player.last_heist = now
+
     success = random.randint(1, 100) <= data["chance"]
 
     if not success:
         if random.randint(1, 100) <= 20:
-            player.jail_until = datetime.utcnow() + timedelta(hours=JAIL_HOURS)
+            player.jail_until = now + timedelta(hours=JAIL_HOURS)
             await save_player(player)
             await message.answer(
-                f"🚓 {mention} поймала полиция!\n⛓ Тюрьма на {JAIL_HOURS} часа",
+                f"{emoji.ty24} {mention} поймала полиция!\n⛓ Тюрьма на {JAIL_HOURS} часа",
                 parse_mode="HTML"
             )
             return
 
         await save_player(player)
         await message.answer(
-            f"❌ {mention}, сигнализация сработала!",
+            f"{emoji.ty24} {mention}, сигнализация сработала!",
             parse_mode="HTML"
         )
         return
 
     reward = random.randint(data["min"], data["max"])
+
     if random.randint(1, 100) <= 5:
         reward *= 3
 
@@ -192,15 +203,15 @@ async def process_heist(message, player, target):
     if random.randint(1, 100) <= 10:
         bonus = random.randint(1000000, 5000000)
         reward += bonus
-        bonus_text = f"\n💎 Тайный сейф +{bonus:,}$"
+        bonus_text = f"\n{emoji.ty27} Тайный сейф +{bonus:,}$"
 
     player.money = (player.money or 0) + reward
     await save_player(player)
 
     await message.answer(
-        f"💰 <b>УДАЧНОЕ ОГРАБЛЕНИЕ</b>\n\n"
+        f"{emoji.ty24} <b>УДАЧНОЕ ОГРАБЛЕНИЕ</b>\n\n"
         f"{mention} ограбил {target}\n"
-        f"🤑 Добыча: <b>{reward:,}$</b>{bonus_text}",
+        f"{emoji.sdsd} Добыча: <b>{reward:,}$</b>{bonus_text}",
         parse_mode="HTML"
     )
 
@@ -215,18 +226,34 @@ async def accept_heist(callback: types.CallbackQuery):
         return
 
     data = pending_heists[owner_id]
+
     if callback.from_user.id != data["invited"]:
-        await callback.answer("❌ Эта кнопка не для вас", show_alert=True)
+        await callback.answer("🥶 Эта кнопка не для вас", show_alert=True)
         return
 
     target = data["target"]
     owner = await get_player(owner_id)
     player = await get_player(callback.from_user.id)
 
+    now = datetime.utcnow()
+
+    # Проверка кулдауна у обоих
+    for p in [owner, player]:
+        if p.last_heist:
+            next_heist = p.last_heist + timedelta(hours=HEIST_COOLDOWN)
+            if now < next_heist:
+                await callback.answer("😒 У кого-то из вас ещё кулдаун", show_alert=True)
+                return
+
     reward = random.randint(HEISTS[target]["min"], HEISTS[target]["max"])
     share = reward // 2
+
     owner.money += share
     player.money += share
+
+    # КУЛДАУН ОБОИМ
+    owner.last_heist = now
+    player.last_heist = now
 
     await save_player(owner)
     await save_player(player)
@@ -237,7 +264,7 @@ async def accept_heist(callback: types.CallbackQuery):
     del pending_heists[owner_id]
 
     await callback.message.edit_text(
-        f"💰 {owner_mention} и {player_mention} ограбили {target}\n"
+        f"{emoji.ty28} {owner_mention} и {player_mention} ограбили {target}\n"
         f"Каждый получил {share:,}$",
         parse_mode="HTML"
     )
@@ -253,11 +280,7 @@ async def decline_heist(callback: types.CallbackQuery):
         return
 
     data = pending_heists[owner_id]
-    if callback.from_user.id != data["invited"]:
-        await callback.answer("❌ Эта кнопка не для вас", show_alert=True)
-        return
 
-    del pending_heists[owner_id]
-    await callback.message.edit_text(
-        "❌ Игрок отказался участвовать в ограблении."
-    )
+    if callback.from_user.id != data["invited"]:
+        await callback.answer("🥶 Эта кнопка не для вас", show_alert=True)
+        return

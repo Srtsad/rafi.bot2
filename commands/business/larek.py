@@ -9,6 +9,7 @@ from sqlalchemy import select
 from database.models import async_session, User, Business
 from utils.helpers import get_mention
 import math
+from utils.rating import update_user_rating
 
 larek_router = Router()
 
@@ -219,6 +220,8 @@ async def buy_larek(message: types.Message):
         )
         session.add(biz)
         await session.commit()
+        # 🔹 обновляем рейтинг сразу
+        await update_user_rating(player.user_id)
     await message.answer("🏪 Ларёк куплен! Используйте 'Мой ларёк'")
 
 @larek_router.message(F.text.lower() == "мой ларёк")
@@ -246,6 +249,8 @@ async def sell_larek(message: types.Message):
         player.money += refund
         await session.delete(biz)
         await session.commit()
+        # 🔹 обновляем рейтинг сразу
+        await update_user_rating(player.user_id)
     await message.answer(f"🏪 Ларёк продан! Вы получили {refund:,}$")
 
 # ======================

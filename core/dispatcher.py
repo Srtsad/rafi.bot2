@@ -24,6 +24,7 @@ from commands.gym import gym_router
 # =====================================================
 # ИМУЩЕСТВО
 # =====================================================
+from commands.tax_loop import nalog_router
 from commands.cars import router as cars_router
 from commands.phones import router as phones_router
 from commands.planes import router as planes_router
@@ -69,7 +70,7 @@ from commands.games.info import info_router
 from commands.games.ball import ball_router
 from commands.games.marry import marry_router
 from commands.games.duel import duel_router
-from commands.games.press import router as press_router
+from commands.games.press import pressr_router
 # =====================================================
 # ТОПЫ
 # =====================================================
@@ -102,20 +103,32 @@ from handlers.callback_handler import router as callback_router
 # ПОДКЛЮЧЕНИЕ ROUTERS
 # =====================================================
 def setup_dispatcher(dp: Dispatcher):
-    # ===== Меню =====
+    # =========================
+    # ===== Меню / Основное =====
+    # =========================
     dp.include_router(menu_router)
 
+    # =========================
     # ===== Callback / Inline =====
+    # =========================
     dp.include_router(callback_router)
 
+    # =========================
     # ===== Админ =====
+    # =========================
     dp.include_router(panel_router)
 
-    # ===== Старт =====
+    # =========================
+    # ===== Старт / Информация =====
+    # =========================
     dp.include_router(start_router)
     dp.include_router(terms_router)
+    dp.include_router(info_router)  # Инфо здесь, т.к. связано с общими сведениями
 
-    # ===== Профиль / баланс / банк =====
+    # =========================
+    # ===== Профиль / Баланс / Банк =====
+    # =========================
+    dp.include_router(bitcoin_router)
     dp.include_router(profile_router)
     dp.include_router(balance_router)
     dp.include_router(bank_router)
@@ -125,12 +138,11 @@ def setup_dispatcher(dp: Dispatcher):
     dp.include_router(nick_router)
     dp.include_router(status_router)
     dp.include_router(rating_router)
-
-    # ===== Магазины / имущество =====
-    dp.include_router(store_router)
-    dp.include_router(larek_router)
-    dp.include_router(vape_router)
-    dp.include_router(autosalon_router)
+    dp.include_router(kazna_router)
+    # =========================
+    #  Имущество
+    # =========================
+    dp.include_router(nalog_router)
     dp.include_router(cars_router)
     dp.include_router(phones_router)
     dp.include_router(planes_router)
@@ -138,14 +150,22 @@ def setup_dispatcher(dp: Dispatcher):
     dp.include_router(helicopters_router)
     dp.include_router(houses_router)
 
-    # ===== Бизнес =====
+    # =========================
+    # ===== Бизнес / Корпорации =====
+    # =========================
+    dp.include_router(security_router)
+    dp.include_router(store_router)
+    dp.include_router(larek_router)
+    dp.include_router(vape_router)
+    dp.include_router(autosalon_router)
     dp.include_router(business_router)
     dp.include_router(corp_router)
-    dp.include_router(security_router)
     dp.include_router(withdraw_router)
-    dp.include_router(kazna_router)
+    dp.include_router(casinos_router)
 
-    # ===== Работа / добыча =====
+    # =========================
+    # ===== Работа / Добыча =====
+    # =========================
     dp.include_router(digger_router)
     dp.include_router(gym_router)
     dp.include_router(hunt_router)
@@ -158,7 +178,10 @@ def setup_dispatcher(dp: Dispatcher):
     dp.include_router(energy_router)
     dp.include_router(refill_energy_router)
 
+    # =========================
     # ===== Игры =====
+    # =========================
+    dp.include_router(pressr_router)
     dp.include_router(case_router)
     dp.include_router(casino_router)
     dp.include_router(slot_router)
@@ -173,21 +196,28 @@ def setup_dispatcher(dp: Dispatcher):
     dp.include_router(choose_router)
     dp.include_router(ball_router)
 
+    # =========================
     # ===== Социалка =====
+    # =========================
     dp.include_router(klans_router)
     dp.include_router(klans_manage_router)
     dp.include_router(clan_war_router)
     dp.include_router(rp_router)
     dp.include_router(marry_router)
 
+    # =========================
     # ===== Донат =====
-    
+    # =========================
+    # Здесь можно добавить роутеры по донату, если они есть
+    # dp.include_router(donate_router)
+    # dp.include_router(shop_donate_router)
 
-    # ===== Топы / инфо =====
+    # =========================
+    # ===== Топы / Рейтинги =====
+    # =========================
     dp.include_router(top_router)
-    dp.include_router(info_router)
 
-
-
-    # ===== Общий чат (САМЫЙ ПОСЛЕДНИЙ) =====
+    # =========================
+    # ===== Общий чат (последний) =====
+    # =========================
     dp.include_router(chat_router)

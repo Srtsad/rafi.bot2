@@ -1,7 +1,7 @@
 # commands/houses.py
 from aiogram import Router, types
 from utils.helpers import get_player, save_player
-
+from utils.rating import update_user_rating
 router = Router()
 
 # нормализация текста (ё=е)
@@ -94,6 +94,8 @@ async def buy_house(message: types.Message):
     player.property = props
 
     await save_player(player)
+    # 🔹 обновляем рейтинг сразу
+    await update_user_rating(player.user_id)
     await message.answer(f"✅ Вы успешно купили {house['emoji']} {house['name']} за {house['price']:,}$!")
 
 # ==========================
@@ -125,4 +127,6 @@ async def sell_house(message: types.Message):
     player.property.remove(house)
 
     await save_player(player)
+    # 🔹 обновляем рейтинг сразу
+    await update_user_rating(player.user_id)
     await message.answer(f"💰 Вы продали {house['emoji']} {house['name']} и получили {refund:,}$ назад.")

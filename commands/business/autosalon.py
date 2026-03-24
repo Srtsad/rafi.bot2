@@ -8,7 +8,7 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from sqlalchemy import select
 from database.models import async_session, User, Business
 from utils.helpers import get_mention, get_player, save_player
-
+from utils.rating import update_user_rating
 autosalon_router = Router()
 
 AUTOSALON_PRICE = 400_000_000
@@ -188,6 +188,8 @@ async def buy_autosalon(message: types.Message):
         )
         session.add(biz)
         await session.commit()
+        # 🔹 обновляем рейтинг сразу
+        await update_user_rating(player.user_id)
     await message.answer("🚗 Автосалон куплен! Используйте 'Мой автосалон'")
 
 @autosalon_router.message(F.text.lower() == "мой автосалон")
@@ -216,6 +218,8 @@ async def sell_autosalon(message: types.Message):
         if biz:
             await session.delete(biz)
         await session.commit()
+        # 🔹 обновляем рейтинг сразу
+        await update_user_rating(player.user_id)
     await message.answer(f"🚗 Автосалон продан! Вы получили {refund:,}$")
 
 # ======================

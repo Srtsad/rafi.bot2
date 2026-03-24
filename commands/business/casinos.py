@@ -8,6 +8,7 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from sqlalchemy import select
 from database.models import async_session, User, Business
 from utils.helpers import get_mention, get_player, save_player
+from utils.rating import update_user_rating
 
 casinos_router = Router()
 
@@ -166,6 +167,8 @@ async def buy_casino(message: types.Message):
                        total_earned=0, upgrades=0)
         session.add(biz)
         await session.commit()
+        # 🔹 обновляем рейтинг сразу
+        await update_user_rating(player.user_id)
     await message.answer("🎰 Казино куплено! Используйте 'Моё казино'")
 
 @casinos_router.message(F.text.lower() == "продать казино")
@@ -184,6 +187,8 @@ async def sell_casino(message: types.Message):
         if biz:
             await session.delete(biz)
         await session.commit()
+        # 🔹 обновляем рейтинг сразу
+        await update_user_rating(player.user_id)
     await message.answer(f"🎰 Казино продано! Вы получили {refund:,}$")
 
 # ======================

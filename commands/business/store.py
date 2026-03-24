@@ -8,6 +8,7 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from sqlalchemy import select
 from database.models import async_session, User, Business
 from utils.helpers import get_mention
+from utils.rating import update_user_rating
 
 store_router = Router()
 
@@ -204,6 +205,8 @@ async def buy_store(message: types.Message):
         session.add(player)
         session.add(biz)
         await session.commit()
+        # 🔹 обновляем рейтинг сразу
+        await update_user_rating(player.user_id)
     await message.answer("🏬 Магазин куплен! Используйте 'Мой магазин'")
 
 @store_router.message(F.text.lower() == "продать магазин")
@@ -223,6 +226,8 @@ async def sell_store(message: types.Message):
             await session.delete(biz)
         session.add(player)
         await session.commit()
+        # 🔹 обновляем рейтинг сразу
+        await update_user_rating(player.user_id)
     await message.answer(f"🏬 Магазин продан! Вы получили {refund:,}$")
 
 @store_router.message(F.text.lower() == "мой магазин")

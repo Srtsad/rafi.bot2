@@ -8,6 +8,7 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from sqlalchemy import select
 from database.models import async_session, User, Business
 from utils.helpers import get_mention
+from utils.rating import update_user_rating
 
 security_router = Router()
 
@@ -204,7 +205,37 @@ async def buy_sec(message: types.Message):
         session.add(player)
         session.add(biz)
         await session.commit()
+        # 🔹 обновляем рейтинг сразу
+        await update_user_rating(player.user_id)
     await message.answer("🛡 Компания куплена! Используйте 'Моя охранка'")
+
+@security_router.message(F.text.lower() == "продать охранку")
+async def sell_sec(message: types.Message):
+    user_id = message.from_user.id
+    async with async_session() as session:
+        # Получаем пользователя
+        result = await session.execute(select(User).where(User.user_id == user_id))
+        player = result.scalar_one()
+
+        # Получаем бизнес охранки
+        result = await session.execute(select(Business).where(Business.owner_id == user_id, Business.type == "security"))
+        biz = result.scalar_one_or_none()
+        if not biz:
+            await message.answer("⚠️ У вас нет охранной компании!")
+            return
+
+        # Выдаем 75% от стоимости
+        refund = int(SEC_PRICE * 0.75)
+        player.money += refund
+
+        # Удаляем бизнес
+        await session.delete(biz)
+        await session.commit()
+
+        # Обновляем рейтинг
+        await update_user_rating(player.user_id)
+
+    await message.answer(f"🛡 Компания продана! Вы получили {refund:,}$")
 
 @security_router.message(F.text.lower().contains("моя охранка"))
 async def my_sec(message: types.Message):

@@ -8,7 +8,7 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from sqlalchemy import select
 from database.models import async_session, User, Business
 from utils.helpers import get_mention, get_player, save_player
-
+from utils.rating import update_user_rating
 corp_router = Router()
 
 # ======================
@@ -178,6 +178,8 @@ async def buy_corp(message: types.Message):
         )
         session.add(corp)
         await session.commit()
+        # 🔹 обновляем рейтинг сразу
+        await update_user_rating(player.user_id)
     await message.answer("🏢 Корпорация куплена! Используйте команду 'Моя корпорация'")
 
 @corp_router.message(F.text.lower() == "продать корпорацию")
@@ -197,6 +199,8 @@ async def sell_corp(message: types.Message):
             await session.delete(corp)
         session.add(player)
         await session.commit()
+        # 🔹 обновляем рейтинг сразу
+        await update_user_rating(player.user_id)
     await message.answer(f"🏢 Корпорация продана! Вы получили {refund:,}$")
 
 @corp_router.message(F.text.lower() == "моя корпорация")
