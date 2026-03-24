@@ -66,12 +66,11 @@ async def darts_cmd(message: types.Message):
     await asyncio.sleep(3)
 
     player.games_played += 1
-    potential_lose = bet
 
     # -------------------------
-    # Подкрутка
+    # Подкрутка (умный слив)
     # -------------------------
-    roll, _ = apply_cheat(player.user_id, "darts", None, lost_amount=potential_lose)
+    roll = apply_cheat(player.user_id, dart_msg.dice.value, bet=bet)  # теперь корректно
 
     # Если подкрутка не активна — используем значение с dice Telegram
     if roll is None:
@@ -81,7 +80,7 @@ async def darts_cmd(message: types.Message):
     # Логика выигрыша / проигрыша
     # -------------------------
     if roll == 1:  # полный промах
-        lose = potential_lose
+        lose = bet
         player.money -= lose
         await save_player(player)
         await message.answer(f"{mention} | Промах! {emoji.sds}\n-{lose}$")
