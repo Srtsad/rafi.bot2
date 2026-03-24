@@ -5,6 +5,7 @@ import random
 from aiogram import Router, types, F
 from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
+from utils.cheat_control import apply_cheat
 
 router = Router()
 COOLDOWN = 5  # секунды между бросками
@@ -65,6 +66,9 @@ async def darts_cmd(message: types.Message):
     result = dart_msg.dice.value
 
     player.games_played += 1
+
+    # Применяем подкрутку (распаковываем кортеж, игнорируем оставшуюся сумму)
+    result, _ = apply_cheat(player.user_id, "darts", result, lost_amount=bet)
 
     # Жёсткая настройка шансов, чтобы игрок рано или поздно проиграл
     roll = random.randint(1, 100)
