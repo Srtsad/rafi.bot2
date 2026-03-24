@@ -126,7 +126,6 @@ async def build_games_top(user_id=None):
 
     text_msg += "</blockquote>\n" + line
 
-    # Ваше место
     if user_id:
         rank = next((i + 1 for i, u in enumerate(sorted_users) if u.user_id == user_id), None)
         if rank:
@@ -162,7 +161,6 @@ async def build_duel_top(user_id=None):
 
     text_msg += "</blockquote>\n" + line
 
-    # Ваше место
     if user_id:
         rank = next((i + 1 for i, (uid, _) in enumerate(top_data) if uid == user_id), None)
         if rank:
@@ -188,9 +186,34 @@ async def build_clans_top(user_clan_id=None):
 
     text_msg += "</blockquote>\n" + line
 
-    # Ваше место
     if user_clan_id:
         rank = next((i + 1 for i, c in enumerate(clans) if c.id == user_clan_id), None)
+        if rank:
+            text_msg += f"\n<b>Ваше место:</b> {rank}"
+
+    return text_msg
+
+# =========================
+# ТОП РЕЙТИНГА
+# =========================
+async def build_rating_top(user_id=None):
+    async with async_session() as session:
+        result = await session.execute(select(User))
+        users = result.scalars().all()
+
+    sorted_users = sorted(users, key=lambda u: u.rating, reverse=True)
+    top = sorted_users[:10]
+
+    text_msg = f"⭐ <b>ТОП РЕЙТИНГА</b>\n{line}\n<blockquote>\n"
+
+    for i, u in enumerate(top, 1):
+        name = get_name(u)
+        text_msg += f"{medal(i)} <b>{name}</b>\n📊 Рейтинг: {u.rating}\n\n"
+
+    text_msg += "</blockquote>\n" + line
+
+    if user_id:
+        rank = next((i + 1 for i, u in enumerate(sorted_users) if u.user_id == user_id), None)
         if rank:
             text_msg += f"\n<b>Ваше место:</b> {rank}"
 
@@ -211,7 +234,8 @@ def top_keyboard():
                 InlineKeyboardButton(text="⚔️ Дуэли", callback_data="top_duels")
             ],
             [
-                InlineKeyboardButton(text="🏰 Кланы", callback_data="top_clans")
+                InlineKeyboardButton(text="🏰 Кланы", callback_data="top_clans"),
+                InlineKeyboardButton(text="⭐ Рейтинг", callback_data="top_rating")
             ]
         ]
     )
@@ -222,8 +246,10 @@ def top_keyboard():
 @router.message(lambda m: m.text.lower() == "топ")
 async def show_top_menu(message: types.Message):
     await message.answer("<b>🏆 Выберите список топ игроков проекта:</b>", reply_markup=top_keyboard())
+# =========================
+# Отдельные команды Топ
+# =========================
 
-# Отдельные команды
 @router.message(lambda m: m.text.lower() == "топ охоты")
 async def cmd_top_hunt(message: types.Message):
     await message.answer(await build_hunters_top(user_id=message.from_user.id), parse_mode="HTML")
@@ -236,19 +262,14 @@ async def cmd_top_money(message: types.Message):
 async def cmd_top_games(message: types.Message):
     await message.answer(await build_games_top(user_id=message.from_user.id), parse_mode="HTML")
 
+# <<< ВСТАВЬ СЮДА >>>
+@router.message(lambda m: m.text.lower() == "топ рейтинг")
+async def cmd_top_rating(message: types.Message):
+    await message.answer(await build_rating_top(user_id=message.from_user.id), parse_mode="HTML")
+
 @router.message(lambda m: m.text.lower() == "топ дуэлей")
 async def cmd_top_duels(message: types.Message):
     await message.answer(await build_duel_top(user_id=message.from_user.id), parse_mode="HTML")
-
-@router.message(lambda m: m.text.lower() == "топ клан")
-async def cmd_top_clan(message: types.Message):
-    # Получаем клан пользователя
-    async with async_session() as session:
-        result = await session.execute(select(User).where(User.user_id == message.from_user.id))
-        user = result.scalar()
-        clan_id = user.clan_id if user else None
-    await message.answer(await build_clans_top(user_clan_id=clan_id), parse_mode="HTML")
-
 # =========================
 # CALLBACK
 # =========================
@@ -266,17 +287,17 @@ async def callback_top(cb: CallbackQuery):
     elif data == "top_duels":
         text_msg = await build_duel_top(user_id=user_id)
     elif data == "top_clans":
-        # Получаем клан пользователя
         async with async_session() as session:
             result = await session.execute(select(User).where(User.user_id == user_id))
             user = result.scalar()
             clan_id = user.clan_id if user else None
         text_msg = await build_clans_top(user_clan_id=clan_id)
+    elif data == "top_rating":
+        text_msg = await build_rating_top(user_id=user_id)
 
     await cb.message.edit_text(
         text_msg,
         parse_mode="HTML",
         reply_markup=top_keyboard()
     )
-
     await cb.answer()
