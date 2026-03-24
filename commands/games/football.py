@@ -65,12 +65,11 @@ async def football_cmd(message: types.Message):
     await asyncio.sleep(3)
 
     player.games_played += 1
-    potential_lose = bet
 
     # -------------------------
     # Подкрутка
     # -------------------------
-    result, remaining_sum = apply_cheat(player.user_id, "football", None, lost_amount=potential_lose)
+    result = apply_cheat(player.user_id, ball_msg.dice.value, bet=bet)  # теперь без lost_amount
 
     # Если подкрутка не активна — используем значение dice
     if result is None:
@@ -81,13 +80,12 @@ async def football_cmd(message: types.Message):
     # -------------------------
     if result == 1:
         # Полный промах
-        lose = min(potential_lose, remaining_sum if remaining_sum else potential_lose)
-        player.money -= lose
+        player.money -= bet
         await save_player(player)
-        await message.answer(f"{mention} | Промах! {emoji.dfd}\n-{lose}$")
+        await message.answer(f"{mention} | Промах! {emoji.dfd}\n-{bet}$")
     elif result in [2, 3]:
         # Мимо ворот, частичный проигрыш
-        lose = min(int(bet * 0.5), remaining_sum if remaining_sum else int(bet * 0.5))
+        lose = int(bet * 0.5)
         player.money -= lose
         await save_player(player)
         await message.answer(f"{mention} | Мимо ворот {emoji.khr}\n-{lose}$")
