@@ -11,7 +11,7 @@ from datetime import datetime
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql+asyncpg://postgres:artemtem0503@localhost:5432/bot_db"
+    "postgresql+asyncpg://postgres:XttjikfnGlZfKbclZgzNXTuXjsKsPQSi@trolley.proxy.rlwy.net:44061/railway"
 )
 
 # ==================================================
