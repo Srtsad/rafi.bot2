@@ -5,6 +5,8 @@ import re
 from aiogram import Router, types, F
 from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
+from utils.cheat_control import apply_cheat
+
 router = Router()
 COOLDOWN = 5  # секунды между играми
 
@@ -70,6 +72,9 @@ async def casino_cmd(message: types.Message):
 
     # 💸 сначала списываем ставку
     player.money -= bet
+
+    # Применяем подкрутку (распаковываем кортеж, игнорируем оставшуюся сумму)
+    result, _ = apply_cheat(player.user_id, "casino", roll, lost_amount=bet)
 
     # 🎲 логика казино (игрок в среднем проигрывает)
     if roll <= 15:  # 15% — полный слив
