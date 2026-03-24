@@ -1,12 +1,11 @@
 # commands/games/slot.py
-
 import asyncio
 import random
 import time
-
 from aiogram import Router, types, F
 from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
+from utils.cheat_control import apply_cheat
 
 router = Router()
 
@@ -90,6 +89,8 @@ async def slot_cmd(message: types.Message):
 
     player.games_played += 1
 
+    # Применяем подкрутку (распаковываем кортеж, игнорируем оставшуюся сумму)
+    result, _ = apply_cheat(player.user_id, "slot", roll, lost_amount=bet)
     # -------------------------
     # ЛОГИКА ИГРЫ
     # -------------------------
