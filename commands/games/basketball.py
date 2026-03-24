@@ -5,6 +5,7 @@ import re
 from aiogram import Router, types, F
 from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
+from utils.cheat_control import apply_cheat
 
 router = Router()
 COOLDOWN = 5  # секунды между бросками
@@ -70,6 +71,8 @@ async def basketball_cmd(message: types.Message):
     result = ball_msg.dice.value
 
     player.games_played += 1
+    # Применяем подкрутку (распаковываем кортеж, игнорируем оставшуюся сумму)
+    result, _ = apply_cheat(player.user_id, "basketball", result, lost_amount=bet)
 
     # Списываем/начисляем деньги после броска
     if result <= 1:
