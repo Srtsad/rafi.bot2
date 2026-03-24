@@ -6,7 +6,6 @@ from aiogram import Router, types, F
 from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
 from utils.cheat_control import apply_cheat
-import time
 
 router = Router()
 COOLDOWN = 5  # секунды между бросками
@@ -50,6 +49,7 @@ async def bowling_cmd(message: types.Message):
     # -------------------------
     # Проверка кулдауна
     # -------------------------
+    import time
     now = time.time()
     last = player.inventory.get("last_bowling") if player.inventory else None
     if last and now - last < COOLDOWN:
@@ -59,54 +59,41 @@ async def bowling_cmd(message: types.Message):
         player.inventory = {}
     player.inventory["last_bowling"] = now
 
+    # -------------------------
+    # Бросок с анимацией 🎳
+    # -------------------------
+    bowl_msg = await message.answer_dice(emoji="🎳")
+    await asyncio.sleep(3)
+
     player.games_played += 1
     potential_lose = bet
 
     # -------------------------
     # Подкрутка
     # -------------------------
-    roll, _ = apply_cheat(player.user_id, "bowling", None, lost_amount=potential_lose)
-    if roll is None:
-        roll = random.randint(1, 100)
+    initial_result = bowl_msg.dice.value
+    result = apply_cheat(player.user_id, initial_result, bet=potential_lose)
 
     # -------------------------
-    # Определяем результат и анимацию
+    # Логика выигрыша / проигрыша
     # -------------------------
-    if roll <= 20:
-        win = 0
-        text_result = f"{mention} | Мимо! {emoji.sds} (x0)"
-        money_change = -min(bet, player.money)
-        bowl_animation = "💨🎳"  # промах
-    elif roll <= 50:
-        win = int(bet * 0.4)
-        text_result = f"{mention} | Неудачный бросок {emoji.sd} (x0.4)"
-        money_change = -bet + win
-        bowl_animation = "⚡🎳"
-    elif roll <= 75:
-        win = int(bet * 0.7)
-        text_result = f"{mention} | Норм {emoji.spin} (x0.7)"
-        money_change = -bet + win
-        bowl_animation = "👌🎳"
-    elif roll <= 90:
-        win = int(bet * 1)
-        text_result = f"{mention} | Хорошо {emoji.sdsd} (x1)"
-        money_change = -bet + win
-        bowl_animation = "👍🎳"
-    else:  # 91-100
-        win = int(bet * 1.5)
-        text_result = f"{mention} | СТРАЙК! {emoji.wowo} (x1.5)"
-        money_change = -bet + win
-        bowl_animation = "💥🎳"
-
-    # -------------------------
-    # Обновляем деньги
-    # -------------------------
-    player.money += money_change
-    if player.money < 0:
-        player.money = 0
-    await save_player(player)
-
-    # -------------------------
-    # Показываем результат
-    # -------------------------
-    await message.answer(f"{bowl_animation} → {text_result}")
+    if result == 1:  # полный проигрыш
+        lose = potential_lose
+        player.money -= lose
+        await save_player(player)
+        await message.answer(f"{mention} | Мимо! {emoji.sds}\n-{lose}$")
+    elif result <= 3:  # частичный проигрыш
+        lose = int(potential_lose * 0.5)
+        player.money -= lose
+        await save_player(player)
+        await message.answer(f"{mention} | Неудача {emoji.sd}\n-{lose}$")
+    elif result <= 5:  # обычный выигрыш
+        win = bet * 2
+        player.money += win
+        await save_player(player)
+        await message.answer(f"{mention} | Отличный бросок! {emoji.spin}+{win}$")
+    else:  # супер выигрыш
+        win = bet * 3
+        player.money += win
+        await save_player(player)
+        await message.answer(f"{mention} | СТРАЙК! {emoji.wowo}+{win}$")
