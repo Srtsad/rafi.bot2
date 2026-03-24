@@ -7,35 +7,20 @@ from utils.helpers import get_player, get_mention
 
 router = Router()
 
-# =========================
-# СТРУКТУРА:
-# user_id: {
-#   mode,
-#   remaining,
-#   sum_remaining,
-#   last_bet
-# }
-# =========================
 cheat_modes = {}
 
-# режим для ВСЕХ
 global_cheat = {
     "mode": "normal",
     "remaining": 0,
     "sum_remaining": 0
 }
 
-# =========================
-# FSM
-# =========================
 class CheatStates(StatesGroup):
     waiting_for_user_id = State()
     waiting_for_choice = State()
     waiting_for_value = State()
 
-# =========================
-# /подкрутка
-# =========================
+
 @router.message(F.text == "/подкрутка")
 async def start_cheat(message, state: FSMContext):
     kb = InlineKeyboardMarkup(
@@ -48,14 +33,13 @@ async def start_cheat(message, state: FSMContext):
     )
     await message.answer("Выбери режим:", reply_markup=kb)
 
-# =========================
-# ВЫБОР: игрок или все
-# =========================
+
 @router.callback_query(F.data == "target_user")
 async def target_user(query, state: FSMContext):
     await query.message.answer("Введите ID игрока:")
     await state.set_state(CheatStates.waiting_for_user_id)
     await query.answer()
+
 
 @router.callback_query(F.data == "target_all")
 async def target_all(query, state: FSMContext):
@@ -64,9 +48,7 @@ async def target_all(query, state: FSMContext):
     await state.set_state(CheatStates.waiting_for_choice)
     await query.answer()
 
-# =========================
-# ВВОД ID
-# =========================
+
 @router.message(CheatStates.waiting_for_user_id)
 async def get_user_id(message, state: FSMContext):
     try:
@@ -87,9 +69,7 @@ async def get_user_id(message, state: FSMContext):
 
     await state.set_state(CheatStates.waiting_for_choice)
 
-# =========================
-# КНОПКИ РЕЖИМОВ
-# =========================
+
 async def show_modes(message, mention_text="игрока"):
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
@@ -108,9 +88,7 @@ async def show_modes(message, mention_text="игрока"):
 
     await message.answer(f"Выбери режим для {mention_text}:", reply_markup=kb)
 
-# =========================
-# ВЫБОР РЕЖИМА
-# =========================
+
 @router.callback_query(F.data.startswith("choice_"))
 async def choose_mode(query, state: FSMContext):
     mode = query.data.split("_")[1]
@@ -125,9 +103,7 @@ async def choose_mode(query, state: FSMContext):
     await state.set_state(CheatStates.waiting_for_value)
     await query.answer()
 
-# =========================
-# УМНЫЙ СЛИВ
-# =========================
+
 @router.callback_query(F.data == "smart_mode")
 async def smart_mode(query, state: FSMContext):
     data = await state.get_data()
@@ -137,7 +113,8 @@ async def smart_mode(query, state: FSMContext):
         "mode": "smart",
         "remaining": 0,
         "sum_remaining": 0,
-        "last_bet": 0
+        "last_bet": 0,
+        "win_streak": 0
     }
 
     if target == "all":
@@ -150,9 +127,7 @@ async def smart_mode(query, state: FSMContext):
     await state.clear()
     await query.answer()
 
-# =========================
-# ДЕФОЛТ
-# =========================
+
 @router.callback_query(F.data == "cheat_normal")
 async def cheat_normal(query, state: FSMContext):
     data = await state.get_data()
@@ -168,9 +143,7 @@ async def cheat_normal(query, state: FSMContext):
     await state.clear()
     await query.answer()
 
-# =========================
-# ВВОД ЗНАЧЕНИЯ
-# =========================
+
 @router.message(CheatStates.waiting_for_value)
 async def set_value(message, state: FSMContext):
     data = await state.get_data()
@@ -189,7 +162,8 @@ async def set_value(message, state: FSMContext):
         "mode": "lose_only" if choice == "count" else "sum_only",
         "remaining": value if choice == "count" else 0,
         "sum_remaining": value if choice == "sum" else 0,
-        "last_bet": 0
+        "last_bet": 0,
+        "win_streak": 0
     }
 
     if target == "all":
@@ -201,9 +175,7 @@ async def set_value(message, state: FSMContext):
     await message.answer("✅ Подкрутка применена")
     await state.clear()
 
-# =========================
-# СПИСОК
-# =========================
+
 @router.message(F.text == "/подкрут список")
 async def cheat_list(message):
     text = "📉 Подкрутка:\n\n"
@@ -217,6 +189,7 @@ async def cheat_list(message):
 
     await message.answer(text)
 
+
 # =========================
 # ПРИМЕНЕНИЕ
 # =========================
@@ -227,23 +200,40 @@ def apply_cheat(user_id: int, result: int, bet: int) -> int:
         return result
 
     # =========================
-    # УМНЫЙ СЛИВ
+    # УМНЫЙ РЕЖИМ (НОВЫЙ)
     # =========================
     if data["mode"] == "smart":
         last_bet = data.get("last_bet", 0)
+        win_streak = data.get("win_streak", 0)
 
-        # если ставка выросла — сливаем
-        if bet > last_bet and bet >= 2000:
+        # базовый шанс слива
+        lose_chance = 0.35
+
+        # чем больше ставка — тем больше шанс проигрыша
+        if bet >= 2000:
+            lose_chance += 0.15
+        if bet >= 5000:
+            lose_chance += 0.15
+
+        # если игрок увеличил ставку — усиливаем слив
+        if bet > last_bet:
+            lose_chance += 0.15
+
+        # если серия побед — ломаем её
+        if win_streak >= 2:
+            lose_chance += 0.25
+
+        # ограничение
+        lose_chance = min(lose_chance, 0.85)
+
+        if random.random() < lose_chance:
+            data["win_streak"] = 0
             data["last_bet"] = bet
             return random.choice([1, 2, 3])  # проигрыш
-
-        # если ставка меньше — даем выиграть
-        if bet <= last_bet:
+        else:
+            data["win_streak"] += 1
             data["last_bet"] = bet
-            return random.choice([4, 5, 6])
-
-        data["last_bet"] = bet
-        return result
+            return random.choice([4, 5, 6])  # выигрыш
 
     # =========================
     # ПО КОЛ-ВУ
