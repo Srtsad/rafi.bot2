@@ -5,6 +5,7 @@ import random
 from aiogram import Router, types, F
 from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
+from utils.cheat_control import apply_cheat
 
 router = Router()
 COOLDOWN = 5
@@ -67,6 +68,9 @@ async def bowling_cmd(message: types.Message):
     player.money -= bet
 
     roll = random.randint(1, 100)
+
+    # Применяем подкрутку (распаковываем кортеж, игнорируем оставшуюся сумму)
+    result, _ = apply_cheat(player.user_id, "bowling", roll, lost_amount=bet)
 
     if roll <= 20:  # 20%
         win = 0
