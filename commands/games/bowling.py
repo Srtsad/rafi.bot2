@@ -71,38 +71,44 @@ async def bowling_cmd(message: types.Message):
     player.games_played += 1
 
     # -------------------------
-    # ЛОГИКА
+    # ЛОГИКА ИТОГОВ
     # -------------------------
-
-    # 🎳 1 → сбил почти ничего (−65%)
+    # 🎳 1 → не сбил ни одной → теряем всё
     if result == 1:
-        lose = int(bet * 0.65)
-        player.money -= lose
-        await save_player(player)
-        await message.answer(f"{mention} | Почти не сбил {emoji.sds}\n-{lose}$")
-
-    # 🎳 2–3 → плохо (−100%)
-    elif result <= 3:
         lose = bet
         player.money -= lose
         await save_player(player)
-        await message.answer(f"{mention} | Мимо {emoji.sds}\n-{lose}$")
+        await message.answer(f"{mention} | Не сбил ни одной кегли {emoji.sds}\n-{lose}$")
 
-    # 🎳 4 → осталось 2 кегли (оставляем при своих)
+    # 🎳 2 → сбил 1 кеглю → теряем 50%
+    elif result == 2:
+        lose = int(bet * 0.7)
+        player.money -= lose
+        await save_player(player)
+        await message.answer(f"{mention} | Сбил одну кеглю {emoji.sds}\n-{lose}$")
+
+    # 🎳 3 → осталось 3 кегли → остаёмся при своих
+    elif result == 3:
+        await save_player(player)
+        await message.answer(f"{mention} | Осталось 3 кегли, вы остались при своих {emoji.spin}\n0$")
+
+    # 🎳 4 → осталось 2 кегли → даём 30%
     elif result == 4:
-        await save_player(player)  # просто сохраняем без изменения денег
-        await message.answer(f"{mention} | Осталось 2 кегли, вы остались при своих {emoji.spin}\n0$")
-
-    # 🎳 5 → осталась 1 кегля (+65%)
-    elif result == 5:
-        win = int(bet * 0.65)
+        win = int(bet * 0.3)
         player.money += win
         await save_player(player)
-        await message.answer(f"{mention} | Почти страйк! {emoji.spin}\n+{win}$")
+        await message.answer(f"{mention} | Осталось 2 кегли, неплохо! {emoji.spin}\n+{win}$")
 
-    # 🎳 6 → СТРАЙК (x3)
+    # 🎳 5 → осталась 1 кегля → даём 80%
+    elif result == 5:
+        win = int(bet * 0.8)
+        player.money += win
+        await save_player(player)
+        await message.answer(f"{mention} | Осталась 1 кегля, почти страйк! {emoji.wowo}\n+{win}$")
+
+    # 🎳 6 → СТРАЙК → выигрыш x3
     else:
-        win = bet * 3
+        win = bet * 2.5
         player.money += win
         await save_player(player)
         await message.answer(f"{mention} | СТРАЙК! {emoji.wowo}\n+{win}$")
