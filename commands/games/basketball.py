@@ -7,7 +7,7 @@ from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
 
 router = Router()
-COOLDOWN = 5
+COOLDOWN = 5  # секунд между бросками
 
 
 @router.message(F.text.regexp(r"^баскетбол(\s+.*)?", flags=re.IGNORECASE))
@@ -15,13 +15,14 @@ async def basketball_cmd(message: types.Message):
     text = message.text.lower().strip()
     user_id = message.from_user.id
 
+    # Получаем игрока
     player = await get_player(user_id, message.from_user.first_name, message.from_user.username)
     mention = await get_mention(user_id, message.from_user.first_name)
 
     args = text.split()
 
     # -------------------------
-    # СТАВКА
+    # Определяем ставку
     # -------------------------
     if len(args) >= 2 and args[1] in ["все", "всё"]:
         bet = player.money
@@ -71,26 +72,31 @@ async def basketball_cmd(message: types.Message):
     player.games_played += 1
 
     # -------------------------
-    # ЧЕСТНАЯ ЛОГИКА
+    # ЛОГИКА ВЫИГРЫША / ПРОИГРЫША 🏀
     # -------------------------
 
-    # ❌ ПРОМАХ
-    if result <= 3:
+    # ❌ Полный промах
+    if result <= 2:
         lose = bet
         player.money -= lose
         await save_player(player)
-        await message.answer(f"{mention} | Промах! {emoji.sds}\n-{lose}$")
+        await message.answer(f"{mention} | Полный промах! {emoji.sds}\n-{lose}$")
 
-    # 🟡 ПОПАДАНИЕ (КОЛЬЦО)
-    elif result <= 5:
+    # ⚠ Средний бросок → остаёмся при своих
+    elif result <= 4:
+        await save_player(player)
+        await message.answer(f"{mention} | Средний бросок, вы остались при своих {emoji.spin}\n0$")
+
+    # 🟡 Хорошее попадание (+50%)
+    elif result == 5:
         win = int(bet * 0.5)
         player.money += win
         await save_player(player)
-        await message.answer(f"{mention} | Попал! {emoji.spin}\n+{win}$")
+        await message.answer(f"{mention} | Хорошее попадание! {emoji.spin}\n+{win}$")
 
-    # 🟢 ЧИСТОЕ ПОПАДАНИЕ
-    else:
-        win = bet
+    # 🟢 Отличное попадание (+65%)
+    else:  # result == 6
+        win = int(bet * 3)
         player.money += win
         await save_player(player)
-        await message.answer(f"{mention} | Чистое попадание! {emoji.wowo}\n+{win}$")
+        await message.answer(f"{mention} | Отличное попадание! {emoji.wowo}\n+{win}$")
