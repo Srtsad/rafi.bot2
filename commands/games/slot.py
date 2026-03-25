@@ -5,10 +5,12 @@ import time
 from aiogram import Router, types, F
 from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
-from utils.cheat_control import apply_cheat
 
 router = Router()
-COOLDOWN = 5  # секунд
+COOLDOWN = 5  # секунд между спинами
+
+# Игроки для умного слива
+smart_lose_list = set()  # добавляй user_id для контроля
 
 @router.message(F.text.lower().startswith("спин"))
 async def slot_cmd(message: types.Message):
@@ -21,14 +23,13 @@ async def slot_cmd(message: types.Message):
     mention = await get_mention(user_id, user.first_name)
 
     # -------------------------
-    # СТАВКА
+    # Определяем ставку
     # -------------------------
     if len(args) < 2:
         await message.answer(f"{emoji.spin} {mention}, укажите ставку.")
         return
 
     bet_arg = args[1]
-
     if bet_arg in ["все", "всё"]:
         bet = player.money
     else:
@@ -47,7 +48,7 @@ async def slot_cmd(message: types.Message):
         return
 
     # -------------------------
-    # КУЛДАУН
+    # Кулдаун
     # -------------------------
     now = time.time()
     if not player.inventory:
@@ -55,59 +56,68 @@ async def slot_cmd(message: types.Message):
 
     last = player.inventory.get("last_slot")
     if last and now - last < COOLDOWN:
-        await message.answer(f"{mention}, играть можно раз в {COOLDOWN} секунд {emoji.dfd}")
+        await message.answer(f"{mention}, играть можно раз в {COOLDOWN} секунд {emoji.akes}")
         return
 
     player.inventory["last_slot"] = now
 
     # -------------------------
-    # СПИСЫВАЕМ ДЕНЬГИ
-    # -------------------------
-    player.money -= bet
-    player.games_played += 1
-    await save_player(player)
-
-    # -------------------------
-    # АНИМАЦИЯ СЛОТА
+    # Анимация спина 🎰
     # -------------------------
     slot_msg = await message.answer_dice(emoji="🎰")
     await asyncio.sleep(3)
+    player.games_played += 1
 
     # -------------------------
-    # ПОДКРУТКА
+    # Умный слив
     # -------------------------
-    roll = apply_cheat(player.user_id, slot_msg.dice.value, bet=bet)  # без lost_amount
+    cheat_mode = user_id in smart_lose_list
+    dice_value = slot_msg.dice.value  # Telegram Dice 1-6
 
-    # Если подкрутка не активна — делаем случайный бросок
-    if roll is None:
-        roll = random.randint(1, 100)
+    if cheat_mode:
+        if dice_value <= 2:
+            win = -int(bet * random.choice([0.3, 0.5, 0.7]))
+            text_result = f"Неудачный спин 😵‍💫\n{win}$"
+        elif dice_value <= 4:
+            win = int(bet * random.choice([0.2, 0.3, 0.5]))
+            text_result = f"Почти выигрыш! {emoji.spin}\n+{win}$"
+        else:
+            win = -int(bet * random.choice([0.5, 0.7, 1]))
+            text_result = f"Слив после крутого спина 😵‍💫\n{win}$"
+        player.money += win
+        await save_player(player)
+        await message.answer(f"{mention} | {text_result}")
+        return
 
     # -------------------------
-    # ЛОГИКА ВЫИГРЫША / ПРОИГРЫША
+    # Честная игра
     # -------------------------
-    if roll <= 40:  # 40% — проигрыш
-        text_result = f"{mention}, вы проиграли {bet}$ {emoji.dfr}"
-        money_change = 0  # ставка уже списана
-    elif roll <= 70:  # 30% — x1.5
+    roll = random.randint(1, 100)
+
+    if roll <= 40:
+        # Полный слив
+        player.money -= bet
+        text_result = f"{mention}, полный слив {emoji.sds}\n-{bet}$"
+    elif roll <= 70:
+        # x1.5
         win = int(bet * 1.5)
-        text_result = f"{mention}, вы выиграли {win}$ (x1.5) {emoji.dft}"
-        money_change = win
-    elif roll <= 90:  # 20% — x2
+        player.money += win
+        text_result = f"{mention}, удар норм, но не очень {emoji.spin}\n+{win}$"
+    elif roll <= 90:
+        # x2
         win = bet * 2
-        text_result = f"{mention}, вы выиграли {win}$ (x2) {emoji.dft}"
-        money_change = win
-    elif roll <= 98:  # 8% — x3
+        player.money += win
+        text_result = f"{mention}, давай почти хороший удар! {emoji.wowo}\n+{win}$"
+    elif roll <= 98:
+        # x3
         win = bet * 3
-        text_result = f"{mention}, ДЖЕКПОТ {win}$ (x3) {emoji.dfy}"
-        money_change = win
-    else:  # 2% — x5
+        player.money += win
+        text_result = f"{mention}, штанга! Минус 50% {emoji.dfy}\n+{win}$"
+    else:
+        # x5 — Мега джекпот, при условии “777” :)
         win = bet * 5
-        text_result = f"{mention}, 💎 МЕГА ДЖЕКПОТ {win}$ (x5) {emoji.sds}"
-        money_change = win
+        player.money += win
+        text_result = f"{mention}, 💎 МЕГА ДЖЕКПОТ! 777! {emoji.wowo}\n+{win}$"
 
-    # Обновляем деньги
-    player.money += money_change
     await save_player(player)
-
-    # Показываем результат
-    await message.answer(f"🎰 → {text_result}")
+    await message.answer(text_result)
