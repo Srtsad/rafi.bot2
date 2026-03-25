@@ -88,14 +88,12 @@ async def bowling_cmd(message: types.Message):
         await save_player(player)
         await message.answer(f"{mention} | Мимо {emoji.sds}\n-{lose}$")
 
-    # 🎳 4 → осталось 2 (+50%)
+    # 🎳 4 → осталось 2 кегли (оставляем при своих)
     elif result == 4:
-        win = int(bet * 0.5)
-        player.money += win
-        await save_player(player)
-        await message.answer(f"{mention} | Осталось 2 кегли {emoji.spin}\n+{win}$")
+        await save_player(player)  # просто сохраняем без изменения денег
+        await message.answer(f"{mention} | Осталось 2 кегли, вы остались при своих {emoji.spin}\n0$")
 
-    # 🎳 5 → осталась 1 (+65%)
+    # 🎳 5 → осталась 1 кегля (+65%)
     elif result == 5:
         win = int(bet * 0.65)
         player.money += win
