@@ -2,13 +2,14 @@
 import asyncio
 import random
 import re
+import time
 from aiogram import Router, types, F
 from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
-from utils.cheat_control import apply_cheat
 
 router = Router()
 COOLDOWN = 5  # секунды между бросками
+
 
 @router.message(F.text.regexp(r"^баскетбол(\s+.*)?", flags=re.IGNORECASE))
 async def basketball_cmd(message: types.Message):
@@ -22,12 +23,12 @@ async def basketball_cmd(message: types.Message):
     args = text.split()
 
     # -------------------------
-    # Определяем ставку
+    # СТАВКА
     # -------------------------
     if len(args) >= 2 and args[1] in ["все", "всё"]:
         bet = player.money
         if bet <= 0:
-            await message.answer(f"{emoji.spin} {mention}, у вас нет денег для ставки.")
+            await message.answer(f"{emoji.spin} {mention}, у вас нет денег.")
             return
     elif len(args) >= 2:
         try:
@@ -36,59 +37,56 @@ async def basketball_cmd(message: types.Message):
             await message.answer(f"{emoji.akes} {mention}, ставка должна быть числом!")
             return
     else:
-        await message.answer(f"{emoji.kqr} {mention}, укажите ставку!")
+        await message.answer(f"{emoji.kqr} {mention}, укажи ставку!")
         return
 
     if bet <= 0:
         await message.answer(f"{emoji.kqr} {mention}, ставка слишком мала.")
         return
+
     if player.money < bet:
         await message.answer(f"{emoji.kqr} {mention}, недостаточно средств.")
         return
 
     # -------------------------
-    # Проверка кулдауна
+    # КУЛДАУН
     # -------------------------
-    import time
     now = time.time()
     last = player.inventory.get("last_basketball") if player.inventory else None
+
     if last and now - last < COOLDOWN:
-        await message.answer(f"{mention}, играть можно каждые {COOLDOWN} сек {emoji.akes}")
+        await message.answer(f"{mention}, можно играть раз в {COOLDOWN} сек {emoji.akes}")
         return
+
     if not player.inventory:
         player.inventory = {}
+
     player.inventory["last_basketball"] = now
 
     # -------------------------
-    # Бросок с анимацией 🏀
+    # БРОСОК 🏀
     # -------------------------
     basket_msg = await message.answer_dice(emoji="🏀")
     await asyncio.sleep(3)
 
+    result = basket_msg.dice.value  # ← ВАЖНО: ТОЛЬКО ЭТО!
+
     player.games_played += 1
-    potential_lose = bet
 
     # -------------------------
-    # Подкрутка
-    # -------------------------
-    initial_result = basket_msg.dice.value
-    result = apply_cheat(player.user_id, initial_result, bet=potential_lose)
-
-    # -------------------------
-    # Логика выигрыша / проигрыша (СТРОГО по анимации)
+    # ЛОГИКА (ЧЕСТНО ПО АНИМАЦИИ)
     # -------------------------
 
-    # ❌ 1–3 → ПРОМАХ (всегда проигрыш)
+    # ❌ 1–3 → ПРОМАХ
     if result <= 3:
         lose = bet
         player.money -= lose
         await save_player(player)
         await message.answer(f"{mention} | Промах! {emoji.sds}\n-{lose}$")
 
-    # 🟡 4–5 → КОЛЬЦО (можно слегка подкрутить, но без обмана)
+    # 🟡 4–5 → КОЛЬЦО (подкрутка)
     elif result <= 5:
-        # 50% шанс дать выигрыш, 50% оставить проигрыш
-        if random.randint(1, 100) <= 50:
+        if random.randint(1, 100) <= 70:  # 70% слив
             lose = bet
             player.money -= lose
             await save_player(player)
