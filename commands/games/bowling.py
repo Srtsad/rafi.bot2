@@ -1,33 +1,33 @@
 # commands/games/bowling.py
 import asyncio
-import random
 import re
+import time
 from aiogram import Router, types, F
 from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
-from utils.cheat_control import apply_cheat
 
 router = Router()
 COOLDOWN = 5  # секунды между бросками
+
 
 @router.message(F.text.regexp(r"^боулинг(\s+.*)?", flags=re.IGNORECASE))
 async def bowling_cmd(message: types.Message):
     text = message.text.lower().strip()
     user_id = message.from_user.id
 
-    # Получаем игрока
+    # Игрок
     player = await get_player(user_id, message.from_user.first_name, message.from_user.username)
     mention = await get_mention(user_id, message.from_user.first_name)
 
     args = text.split()
 
     # -------------------------
-    # Определяем ставку
+    # СТАВКА
     # -------------------------
     if len(args) >= 2 and args[1] in ["все", "всё"]:
         bet = player.money
         if bet <= 0:
-            await message.answer(f"{emoji.spin} {mention}, у вас нет денег для ставки.")
+            await message.answer(f"{emoji.spin} {mention}, у вас нет денег.")
             return
     elif len(args) >= 2:
         try:
@@ -42,58 +42,57 @@ async def bowling_cmd(message: types.Message):
     if bet <= 0:
         await message.answer(f"{emoji.kqr} {mention}, ставка слишком мала.")
         return
+
     if player.money < bet:
         await message.answer(f"{emoji.kqr} {mention}, недостаточно средств.")
         return
 
     # -------------------------
-    # Проверка кулдауна
+    # КУЛДАУН
     # -------------------------
-    import time
     now = time.time()
     last = player.inventory.get("last_bowling") if player.inventory else None
+
     if last and now - last < COOLDOWN:
-        await message.answer(f"{mention}, играть можно каждые {COOLDOWN} сек {emoji.akes}")
+        await message.answer(f"{mention}, можно играть раз в {COOLDOWN} сек {emoji.akes}")
         return
+
     if not player.inventory:
         player.inventory = {}
+
     player.inventory["last_bowling"] = now
 
     # -------------------------
-    # Бросок с анимацией 🎳
+    # БРОСОК 🎳
     # -------------------------
     bowl_msg = await message.answer_dice(emoji="🎳")
     await asyncio.sleep(3)
 
+    result = bowl_msg.dice.value  # ← ТОЛЬКО ЭТО
+
     player.games_played += 1
-    potential_lose = bet
 
     # -------------------------
-    # Подкрутка
+    # ЧЕСТНАЯ ЛОГИКА
     # -------------------------
-    initial_result = bowl_msg.dice.value
-    result = apply_cheat(player.user_id, initial_result, bet=potential_lose)
 
-    # -------------------------
-    # Логика выигрыша / проигрыша
-    # -------------------------
-    if result == 1:  # полный проигрыш
-        lose = potential_lose
+    # ❌ МИМО (1)
+    if result == 1:
+        lose = bet
         player.money -= lose
         await save_player(player)
         await message.answer(f"{mention} | Мимо! {emoji.sds}\n-{lose}$")
-    elif result <= 3:  # частичный проигрыш
-        lose = int(potential_lose * 0.5)
+
+    # 🟡 СБИЛ ЧАСТЬ (2–5)
+    elif result <= 5:
+        lose = int(bet * 0.5)
         player.money -= lose
         await save_player(player)
-        await message.answer(f"{mention} | Неудача {emoji.sd}\n-{lose}$")
-    elif result <= 5:  # обычный выигрыш
-        win = bet * 2
+        await message.answer(f"{mention} | Сбил не все {emoji.sd}\n-{lose}$")
+
+    # 🟢 СТРАЙК (6)
+    else:
+        win = bet
         player.money += win
         await save_player(player)
-        await message.answer(f"{mention} | Отличный бросок! {emoji.spin}+{win}$")
-    else:  # супер выигрыш
-        win = bet * 3
-        player.money += win
-        await save_player(player)
-        await message.answer(f"{mention} | СТРАЙК! {emoji.wowo}+{win}$")
+        await message.answer(f"{mention} | СТРАЙК! {emoji.wowo}\n+{win}$")
