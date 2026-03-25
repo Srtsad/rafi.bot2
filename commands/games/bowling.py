@@ -7,7 +7,7 @@ from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
 
 router = Router()
-COOLDOWN = 5  # секунды между бросками
+COOLDOWN = 5
 
 
 @router.message(F.text.regexp(r"^боулинг(\s+.*)?", flags=re.IGNORECASE))
@@ -15,7 +15,6 @@ async def bowling_cmd(message: types.Message):
     text = message.text.lower().strip()
     user_id = message.from_user.id
 
-    # Игрок
     player = await get_player(user_id, message.from_user.first_name, message.from_user.username)
     mention = await get_mention(user_id, message.from_user.first_name)
 
@@ -68,31 +67,44 @@ async def bowling_cmd(message: types.Message):
     bowl_msg = await message.answer_dice(emoji="🎳")
     await asyncio.sleep(3)
 
-    result = bowl_msg.dice.value  # ← ТОЛЬКО ЭТО
-
+    result = bowl_msg.dice.value
     player.games_played += 1
 
     # -------------------------
-    # ЧЕСТНАЯ ЛОГИКА
+    # ЛОГИКА
     # -------------------------
 
-    # ❌ МИМО (1)
+    # 🎳 1 → сбил почти ничего (−65%)
     if result == 1:
+        lose = int(bet * 0.65)
+        player.money -= lose
+        await save_player(player)
+        await message.answer(f"{mention} | Почти не сбил {emoji.sds}\n-{lose}$")
+
+    # 🎳 2–3 → плохо (−100%)
+    elif result <= 3:
         lose = bet
         player.money -= lose
         await save_player(player)
-        await message.answer(f"{mention} | Мимо! {emoji.sds}\n-{lose}$")
+        await message.answer(f"{mention} | Мимо {emoji.sds}\n-{lose}$")
 
-    # 🟡 СБИЛ ЧАСТЬ (2–5)
-    elif result <= 5:
-        lose = int(bet * 0.5)
-        player.money -= lose
+    # 🎳 4 → осталось 2 (+50%)
+    elif result == 4:
+        win = int(bet * 0.5)
+        player.money += win
         await save_player(player)
-        await message.answer(f"{mention} | Сбил не все {emoji.sd}\n-{lose}$")
+        await message.answer(f"{mention} | Осталось 2 кегли {emoji.spin}\n+{win}$")
 
-    # 🟢 СТРАЙК (6)
+    # 🎳 5 → осталась 1 (+65%)
+    elif result == 5:
+        win = int(bet * 0.65)
+        player.money += win
+        await save_player(player)
+        await message.answer(f"{mention} | Почти страйк! {emoji.spin}\n+{win}$")
+
+    # 🎳 6 → СТРАЙК (x3)
     else:
-        win = bet
+        win = bet * 3
         player.money += win
         await save_player(player)
         await message.answer(f"{mention} | СТРАЙК! {emoji.wowo}\n+{win}$")
