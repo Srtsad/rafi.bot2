@@ -75,25 +75,33 @@ async def basketball_cmd(message: types.Message):
     result = apply_cheat(player.user_id, initial_result, bet=potential_lose)
 
     # -------------------------
-    # Логика выигрыша / проигрыша
+    # Логика выигрыша / проигрыша (СТРОГО по анимации)
     # -------------------------
-    if result == 1:  # полный промах
-        lose = potential_lose
+
+    # ❌ 1–3 → ПРОМАХ (всегда проигрыш)
+    if result <= 3:
+        lose = bet
         player.money -= lose
         await save_player(player)
         await message.answer(f"{mention} | Промах! {emoji.sds}\n-{lose}$")
-    elif result <= 3:  # частичный успех
-        lose = int(potential_lose * 0.5)
-        player.money -= lose
-        await save_player(player)
-        await message.answer(f"{mention} | Неудача {emoji.sd}\n-{lose}$")
-    elif result <= 5:  # хороший бросок
-        win = bet * 2
+
+    # 🟡 4–5 → КОЛЬЦО (можно слегка подкрутить, но без обмана)
+    elif result <= 5:
+        # 50% шанс дать выигрыш, 50% оставить проигрыш
+        if random.randint(1, 100) <= 50:
+            lose = bet
+            player.money -= lose
+            await save_player(player)
+            await message.answer(f"{mention} | Почти попал {emoji.sd}\n-{lose}$")
+        else:
+            win = int(bet * 0.5)
+            player.money += win
+            await save_player(player)
+            await message.answer(f"{mention} | Касание кольца {emoji.spin}\n+{win}$")
+
+    # 🟢 6 → ЧИСТОЕ ПОПАДАНИЕ (ВСЕГДА ВЫИГРЫШ)
+    else:
+        win = bet
         player.money += win
         await save_player(player)
-        await message.answer(f"{mention} | Отличный бросок! {emoji.spin}+{win}$")
-    else:  # супер бросок / попадание в корзину
-        win = bet * 3
-        player.money += win
-        await save_player(player)
-        await message.answer(f"{mention} | СУПЕР! {emoji.wowo}+{win}$")
+        await message.answer(f"{mention} | Чистое попадание! {emoji.wowo}\n+{win}$")
