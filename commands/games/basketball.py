@@ -84,14 +84,14 @@ async def basketball_cmd(message: types.Message):
         await save_player(player)
         await message.answer(f"{mention} | Мяч застрял, вы остались при своих {emoji.spin}\n0$")
 
-    # 3 → мяч крутится, промах (−50%)
+    # 3 → мяч крутится вокруг кольца, но промах (−100%)
     elif result == 3:
-        lose = int(bet * 0.5)
+        lose = bet
         player.money -= lose
         await save_player(player)
-        await message.answer(f"{mention} | Мяч крутился вокруг кольца, но промах {emoji.sd}\n-{lose}$")
+        await message.answer(f"{mention} | Мяч крутился вокруг кольца и промах! {emoji.sd}\n-{lose}$")
 
-    # 4 → мяч крутится, попал (+50%)
+    # 4 → мяч крутится вокруг кольца и попал (+50%)
     elif result == 4:
         win = int(bet * 0.5)
         player.money += win
