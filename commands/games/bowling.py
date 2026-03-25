@@ -2,6 +2,7 @@
 import asyncio
 import re
 import time
+import random
 from aiogram import Router, types, F
 from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
@@ -9,6 +10,8 @@ from utils import emoji
 router = Router()
 COOLDOWN = 5
 
+# Можно тут хранить игроков, которых поджидает “умный слив”
+smart_lose_list = set()  # добавляй user_id для контроля
 
 @router.message(F.text.regexp(r"^боулинг(\s+.*)?", flags=re.IGNORECASE))
 async def bowling_cmd(message: types.Message):
@@ -71,44 +74,52 @@ async def bowling_cmd(message: types.Message):
     player.games_played += 1
 
     # -------------------------
-    # ЛОГИКА (СБАЛАНСИРОВАННАЯ)
+    # ЛОГИКА "ПОДНЯТЬ → СЛИТЬ"
     # -------------------------
+    pins_mapping = {1: 0, 2: 1, 3: 7, 4: 8, 5: 9, 6: 10}
+    pins = pins_mapping[result]
 
-    # 🎳 1 → полный промах
-    if result == 1:
-        lose = bet
-        player.money -= lose
-        text_result = f"Не сбил ни одной кегли {emoji.sds}\n-{lose}$"
+    # Определяем, делать ли "умный слив"
+    cheat_mode = user_id in smart_lose_list
 
-    # 🎳 2 → очень плохо
-    elif result == 2:
-        lose = int(bet * 0.6)
-        player.money -= lose
-        text_result = f"Сбил одну кеглю {emoji.sds}\n-{lose}$"
-
-    # 🎳 3 → почти норм
-    elif result == 3:
-        lose = int(bet * 0.2)
-        player.money -= lose
-        text_result = f"Сбил несколько, но слабовато {emoji.spin}\n-{lose}$"
-
-    # 🎳 4 → почти окупился
-    elif result == 4:
-        win = int(bet * 0.2)
+    if cheat_mode:
+        # Сначала даем игроку хорошие плюсы
+        if pins >= 4 and pins < 6:
+            win = int(bet * random.choice([0.5, 0.7, 0.9]))
+            text_result = f"Ого! Отличный бросок! {emoji.wowo}\n+{win}$"
+        # Потом незаметно сливаем
+        elif pins >= 6:
+            win = -int(bet * random.choice([0.5, 0.7, 1]))
+            text_result = f"Промах после страйка 😵‍💫\n{win}$"
+        else:
+            win = -int(bet * random.choice([0.3, 0.5, 0.7]))
+            text_result = f"Не повезло! {emoji.sds}\n{win}$"
         player.money += win
-        text_result = f"Осталось 2 кегли, неплохо {emoji.spin}\n+{win}$"
-
-    # 🎳 5 → хороший бросок (но не жирно)
-    elif result == 5:
-        win = int(bet * 0.4)
-        player.money += win
-        text_result = f"Осталась 1 кегля, почти страйк {emoji.wowo}\n+{win}$"
-
-    # 🎳 6 → страйк (урезанный)
     else:
-        win = int(bet * 1)
-        player.money += win
-        text_result = f"СТРАЙК! {emoji.wowo}\n+{win}$"
-
-    await save_player(player)
-    await message.answer(f"{mention} | {text_result}")
+        # Обычная логика (честная)
+        if pins == 0:
+            lose = bet
+            player.money -= lose
+            text_result = f"Не сбил ни одной кегли {emoji.sds}\n-{lose}$"
+        elif pins == 1:
+            lose = int(bet * 0.6)
+            player.money -= lose
+            text_result = f"Сбил одну кеглю {emoji.sds}\n-{lose}$"
+        elif pins == 7:
+            lose = int(bet * 0.2)
+            player.money -= lose
+            text_result = f"Сбил несколько, но слабовато {emoji.spin}\n-{lose}$"
+        elif pins == 8:
+            win = int(bet * 0.2)
+            player.money += win
+            text_result = f"Осталось 2 кегли, неплохо {emoji.spin}\n+{win}$"
+        elif pins == 9:
+            win = int(bet * 0.4)
+            player.money += win
+            text_result = f"Осталась 1 кегля, почти страйк {emoji.wowo}\n+{win}$"
+        else:  # 10
+            win = int(bet * 1)
+            player.money += win
+            text_result = f"СТРАЙК! {emoji.wowo}\n+{win}$"
+        await save_player(player)
+        await message.answer(f"{mention} | {text_result}")
