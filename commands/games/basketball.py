@@ -1,6 +1,5 @@
 # commands/games/basketball.py
 import asyncio
-import re
 import time
 from aiogram import Router, types, F
 from utils.helpers import get_player, save_player, get_mention
@@ -48,22 +47,19 @@ async def basketball_cmd(message: types.Message):
         return
 
     # -------------------------
-    # КУЛДАУН
+    # Кулдаун
     # -------------------------
     now = time.time()
     last = player.inventory.get("last_basketball") if player.inventory else None
-
     if last and now - last < COOLDOWN:
         await message.answer(f"{mention}, можно играть раз в {COOLDOWN} сек {emoji.akes}")
         return
-
     if not player.inventory:
         player.inventory = {}
-
     player.inventory["last_basketball"] = now
 
     # -------------------------
-    # БРОСОК 🏀
+    # Бросок 🏀
     # -------------------------
     basket_msg = await message.answer_dice(emoji="🏀")
     await asyncio.sleep(3)
@@ -72,31 +68,31 @@ async def basketball_cmd(message: types.Message):
     player.games_played += 1
 
     # -------------------------
-    # ЛОГИКА ВЫИГРЫША / ПРОИГРЫША 🏀
+    # Логика выигрыша / проигрыша
     # -------------------------
 
-    # ❌ Полный промах
-    if result <= 2:
+    # 1 → мимо корзины (−100%)
+    if result == 1:
         lose = bet
         player.money -= lose
         await save_player(player)
-        await message.answer(f"{mention} | Полный промах! {emoji.sds}\n-{lose}$")
+        await message.answer(f"{mention} | Мимо корзины! {emoji.sds}\n-{lose}$")
 
-    # ⚠ Средний бросок → остаёмся при своих
-    elif result <= 4:
+    # 2 → мяч застрял в корзине (0$)
+    elif result == 2:
         await save_player(player)
-        await message.answer(f"{mention} | Средний бросок, вы остались при своих {emoji.spin}\n0$")
+        await message.answer(f"{mention} | Мяч застрял, вы остались при своих {emoji.spin}\n0$")
 
-    # 🟡 Хорошее попадание (+50%)
-    elif result == 5:
+    # 3–4 → мяч крутится вокруг кольца (+50%)
+    elif result <= 4:
         win = int(bet * 0.5)
         player.money += win
         await save_player(player)
-        await message.answer(f"{mention} | Хорошее попадание! {emoji.spin}\n+{win}$")
+        await message.answer(f"{mention} | Мяч крутится вокруг кольца! {emoji.spin}\n+{win}$")
 
-    # 🟢 Отличное попадание (+65%)
-    else:  # result == 6
-        win = int(bet * 3)
+    # 5 → чистое попадание в кольцо (x3)
+    else:  # result == 5 или 6
+        win = bet * 3
         player.money += win
         await save_player(player)
-        await message.answer(f"{mention} | Отличное попадание! {emoji.wowo}\n+{win}$")
+        await message.answer(f"{mention} | Чистое попадание! {emoji.wowo}\n+{win}$")
