@@ -82,7 +82,7 @@ async def bowling_cmd(message: types.Message):
 
     # 🎳 2 → сбил 1 кеглю → теряем 50%
     elif result == 2:
-        lose = int(bet * 0.7)
+        lose = int(bet * 0.8)
         player.money -= lose
         await save_player(player)
         await message.answer(f"{mention} | Сбил одну кеглю {emoji.sds}\n-{lose}$")
@@ -94,21 +94,21 @@ async def bowling_cmd(message: types.Message):
 
     # 🎳 4 → осталось 2 кегли → даём 30%
     elif result == 4:
-        win = int(bet * 0.3)
+        win = int(bet * 0.2)
         player.money += win
         await save_player(player)
         await message.answer(f"{mention} | Осталось 2 кегли, неплохо! {emoji.spin}\n+{win}$")
 
     # 🎳 5 → осталась 1 кегля → даём 80%
     elif result == 5:
-        win = int(bet * 0.8)
+        win = int(bet * 0.6)
         player.money += win
         await save_player(player)
         await message.answer(f"{mention} | Осталась 1 кегля, почти страйк! {emoji.wowo}\n+{win}$")
 
     # 🎳 6 → СТРАЙК → выигрыш x3
     else:
-        win = bet * 2.5
+        win = bet * 2
         player.money += win
         await save_player(player)
         await message.answer(f"{mention} | СТРАЙК! {emoji.wowo}\n+{win}$")
