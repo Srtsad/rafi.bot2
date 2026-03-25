@@ -10,7 +10,7 @@ router = Router()
 COOLDOWN = 5  # секунд между спинами
 
 # Игроки для умного слива
-smart_lose_list = set()  # добавляй user_id для контроля
+smart_lose_list = set()  # добавляй user_id для контроля "поднять → слить"
 
 @router.message(F.text.lower().startswith("спин"))
 async def slot_cmd(message: types.Message):
@@ -66,26 +66,29 @@ async def slot_cmd(message: types.Message):
     await asyncio.sleep(3)
     player.games_played += 1
 
-    # -------------------------
-    # Умный слив
-    # -------------------------
-    cheat_mode = user_id in smart_lose_list
     dice_value = slot_msg.dice.value  # Telegram Dice 1-6
+    cheat_mode = user_id in smart_lose_list
 
+    # -------------------------
+    # Логика "поднять → слить"
+    # -------------------------
     if cheat_mode:
         if dice_value <= 3:
             win = -int(bet * random.choice([0.3, 0.5, 0.7]))
             text_result = f"Неудачный спин 😵‍💫\n{win}$"
+        elif dice_value < 6:
+            win = int(bet * random.choice([0.5, 0.7, 0.9]))
+            text_result = f"Отличный спин! {emoji.wowo}\n+{win}$"
         else:
-            win = int(bet * random.choice([0.2, 0.3, 0.5]))
-            text_result = f"Почти выигрыш! {emoji.spin}\n+{win}$"
+            win = -int(bet * random.choice([0.5, 0.7, 1]))
+            text_result = f"После страйка промах 😵‍💫\n{win}$"
         player.money += win
         await save_player(player)
         await message.answer(f"{mention} | {text_result}")
         return
 
     # -------------------------
-    # Честная игра
+    # Честная игра (рандом)
     # -------------------------
     roll = random.randint(1, 100)
 
@@ -95,22 +98,22 @@ async def slot_cmd(message: types.Message):
         text_result = f"{mention}, полный слив {emoji.sds}\n-{bet}$"
     elif roll <= 70:
         # 30% — маленький выигрыш
-        win = int(bet * 1.5)
+        win = int(bet * 0.5)
         player.money += win
         text_result = f"{mention}, маленький выигрыш {emoji.spin}\n+{win}$"
     elif roll <= 90:
         # 20% — средний выигрыш
-        win = bet * 2
+        win = int(bet * 0.8)
         player.money += win
-        text_result = f"{mention}, нормальный спин! {emoji.wowo}\n+{win}$"
+        text_result = f"{mention}, хороший спин! {emoji.wowo}\n+{win}$"
     elif roll <= 98:
         # 8% — джекпот
-        win = bet * 3
+        win = int(bet * 2)
         player.money += win
         text_result = f"{mention}, 🎉 ДЖЕКПОТ! {emoji.dfy}\n+{win}$"
     else:
-        # 2% — мега джекпот 777
-        win = bet * 5
+        # 2% — мега джекпот
+        win = int(bet * 5)
         player.money += win
         text_result = f"{mention}, 💎 МЕГА ДЖЕКПОТ! 777! {emoji.wowo}\n+{win}$"
 
