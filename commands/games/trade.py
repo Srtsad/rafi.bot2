@@ -1,5 +1,4 @@
 # commands/games/trade.py
-
 import asyncio
 import time
 import random
@@ -11,13 +10,16 @@ COOLDOWN = 5  # секунд между играми
 EMOJI_UP = "📈"
 EMOJI_DOWN = "📉"
 
+# Игроки для умного слива
+smart_lose_list = set()  # добавляй user_id для контроля
+
 
 @router.message(F.text.lower().startswith("трейд"))
 async def trade_cmd(message: types.Message):
     text = message.text.lower().strip()
     user_id = message.from_user.id
 
-    # ✅ Асинхронное получение игрока
+    # Получаем игрока
     player = await get_player(
         user_id,
         message.from_user.first_name,
@@ -26,7 +28,6 @@ async def trade_cmd(message: types.Message):
     mention = await get_mention(user_id, message.from_user.first_name)
 
     args = text.split()
-
     if len(args) < 3:
         await message.answer(f"💹 {mention}, пример: Трейд [вверх/вниз] [ставка]")
         return
@@ -36,13 +37,13 @@ async def trade_cmd(message: types.Message):
         await message.answer(f"❌ {mention}, выберите 'вверх' или 'вниз'.")
         return
 
+    # -------------------------
+    # СТАВКА
+    # -------------------------
     try:
         bet_arg = args[2]
         if bet_arg in ["все", "всё"]:
             bet = player.money
-            if bet <= 0:
-                await message.answer(f"❌ {mention}, у вас нет денег для ставки.")
-                return
         else:
             bet = int(bet_arg.replace("$", "").replace(",", ""))
     except ValueError:
@@ -52,45 +53,60 @@ async def trade_cmd(message: types.Message):
     if bet <= 0:
         await message.answer(f"🚫 {mention}, ставка слишком мала.")
         return
-
     if player.money < bet:
         await message.answer(f"❌ {mention}, недостаточно средств.")
         return
 
-    # ✅ Кулдаун
+    # -------------------------
+    # КУЛДАУН
+    # -------------------------
     now = time.time()
     last = player.inventory.get("last_trade") if player.inventory else None
     if last and now - last < COOLDOWN:
         await message.answer(f"{mention}, играть можно каждые {COOLDOWN} секунд. Подождите немного 😔")
         return
 
-    # Сохраняем таймер
     if not player.inventory:
         player.inventory = {}
     player.inventory["last_trade"] = now
-    await save_player(player)
+
+    player.games_played += 1
+
+    # -------------------------
+    # Умный слив / обычная логика
+    # -------------------------
+    cheat_mode = user_id in smart_lose_list
 
     # Случайное движение рынка
-    result = random.choice(["вверх", "вниз"])
-    emoji_result = EMOJI_UP if result == "вверх" else EMOJI_DOWN
+    market_result = random.choice(["вверх", "вниз"])
+    emoji_result = EMOJI_UP if market_result == "вверх" else EMOJI_DOWN
     percent_change = random.randint(1, 99)
 
-    if direction == result:
+    if cheat_mode:
+        # Незаметно сливаем или слегка выигрываем
+        if direction == market_result and random.random() < 0.5:
+            win_amount = int(bet * random.choice([0.1, 0.2, 0.3]))
+            text_result = f"Немного повезло {emoji_result}\n+{win_amount}$"
+            player.money += win_amount
+        else:
+            lose_amount = int(bet * random.choice([0.3, 0.5, 0.7, 1]))
+            text_result = f"Рынок пошёл не в вашу сторону 😵‍💫 {emoji_result}\n-{lose_amount}$"
+            player.money -= lose_amount
+        await save_player(player)
+        await message.answer(f"{mention} | {text_result}")
+        return
+
+    # -------------------------
+    # Обычная логика
+    # -------------------------
+    if direction == market_result:
         win_amount = int(bet * (percent_change / 100))
         player.money += win_amount
-        await save_player(player)
-        await message.answer(
-            f"{mention}, {emoji_result} курс пошёл {result} на {percent_change}%\n"
-            f"🤑 Ваш выигрыш составил {win_amount}$"
-        )
+        text_result = f"{emoji_result} курс пошёл {market_result} на {percent_change}%\n🤑 Вы выиграли {win_amount}$"
     else:
         lose_amount = int(bet * (percent_change / 100))
         player.money -= lose_amount
-        await save_player(player)
-        await message.answer(
-            f"{mention}, {emoji_result} курс пошёл {result} на {percent_change}%\n"
-            f"❌ Ваш проигрыш составил {lose_amount}$"
-        )
+        text_result = f"{emoji_result} курс пошёл {market_result} на {percent_change}%\n❌ Вы проиграли {lose_amount}$"
 
-    player.games_played += 1
     await save_player(player)
+    await message.answer(f"{mention} | {text_result}")
