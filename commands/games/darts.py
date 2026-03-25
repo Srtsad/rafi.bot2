@@ -102,7 +102,7 @@ async def darts_cmd(message: types.Message):
         await message.answer(f"{mention} | Хороший бросок! {emoji.dfr}+{win}$")
 
     else:  # roll == 6 → отличный бросок (+65%)
-        win = int(bet * 1)
+        win = int(bet * 2)
         player.money += win
         await save_player(player)
         await message.answer(f"{mention} | Отличный бросок в яблочко! {emoji.wowo}+{win}$")
