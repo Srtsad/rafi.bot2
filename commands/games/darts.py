@@ -80,27 +80,29 @@ async def darts_cmd(message: types.Message):
     # Логика выигрыша / проигрыша
     # -------------------------
     if roll == 1:  # полный промах
+        lose = int(bet * 0.65)
+        player.money -= lose
+        await save_player(player)
+        await message.answer(f"{mention} | Полный промах! {emoji.sds}\n-{lose}$")
+
+    elif roll == 2:  # частичный промах
         lose = bet
         player.money -= lose
         await save_player(player)
-        await message.answer(f"{mention} | Промах! {emoji.sds}\n-{lose}$")
-    elif roll <= 2:  # частичный проигрыш
-        lose = int(bet * 0.5)
-        player.money -= lose
-        await save_player(player)
         await message.answer(f"{mention} | Неудачный бросок {emoji.sd}\n-{lose}$")
-    elif roll <= 4:  # нормальный бросок
-        win = int(bet * 0.7)
+
+    elif roll <= 4:  # средний бросок → остаёмся при своих
+        await save_player(player)
+        await message.answer(f"{mention} | Средний бросок, вы остались при своих {emoji.spin}\n0$")
+
+    elif roll == 5:  # хороший бросок (+50%)
+        win = int(bet * 0.5)
         player.money += win
         await save_player(player)
-        await message.answer(f"{mention} | Отличный бросок! {emoji.dfr}+{win}$")
-    elif roll == 5:  # супер-бросок
-        win = bet
+        await message.answer(f"{mention} | Хороший бросок! {emoji.dfr}+{win}$")
+
+    else:  # roll == 6 → отличный бросок (+65%)
+        win = int(bet * 1)
         player.money += win
         await save_player(player)
-        await message.answer(f"{mention} | Супер-бросок! {emoji.dft}+{win}$")
-    else:  # roll == 6
-        win = int(bet * 1.5)
-        player.money += win
-        await save_player(player)
-        await message.answer(f"{mention} | Мега-супер бросок! {emoji.wowo}+{win}$")
+        await message.answer(f"{mention} | Отличный бросок в яблочко! {emoji.wowo}+{win}$")
