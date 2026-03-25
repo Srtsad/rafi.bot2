@@ -72,34 +72,29 @@ async def basketball_cmd(message: types.Message):
     # Логика выигрыша / проигрыша
     # -------------------------
 
-    # 1 → мимо корзины (−100%)
-    if result == 1:
+    if result == 1:  # мяч крутился и промах → теряем всё
         lose = bet
         player.money -= lose
         await save_player(player)
-        await message.answer(f"{mention} | Мимо корзины! {emoji.sds}\n-{lose}$")
+        await message.answer(f"{mention} | Мяч отскочил мимо корзины! {emoji.sds}\n-{lose}$")
 
-    # 2 → мяч застрял (0$)
-    elif result == 2:
-        await save_player(player)
-        await message.answer(f"{mention} | Мяч застрял, вы остались при своих {emoji.spin}\n0$")
-
-    # 3 → мяч крутится вокруг кольца, но промах (−100%)
-    elif result == 3:
-        lose = bet
+    elif result == 2:  # мяч отскочил мимо корзины → теряем половину
+        lose = int(bet * 0.5)
         player.money -= lose
         await save_player(player)
         await message.answer(f"{mention} | Мяч крутился вокруг кольца и промах! {emoji.sd}\n-{lose}$")
 
-    # 4 → мяч крутится вокруг кольца и попал (+50%)
-    elif result == 4:
+    elif result == 3:  # мяч застрял → теряем 0
+        await save_player(player)
+        await message.answer(f"{mention} | Мяч застрял, вы остались при своих {emoji.spin}\n0$")
+
+    elif result == 4:  # крутится, попал → +50%
         win = int(bet * 0.5)
         player.money += win
         await save_player(player)
         await message.answer(f"{mention} | Мяч крутится вокруг кольца и попал! {emoji.spin}\n+{win}$")
 
-    # 5–6 → чистое попадание (x3)
-    else:
+    else:  # 5–6 чистое попадание → +3х
         win = bet * 3
         player.money += win
         await save_player(player)
