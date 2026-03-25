@@ -1,6 +1,5 @@
 # commands/games/basketball.py
 import asyncio
-import random
 import re
 import time
 from aiogram import Router, types, F
@@ -8,7 +7,7 @@ from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
 
 router = Router()
-COOLDOWN = 5  # секунды между бросками
+COOLDOWN = 5
 
 
 @router.message(F.text.regexp(r"^баскетбол(\s+.*)?", flags=re.IGNORECASE))
@@ -16,7 +15,6 @@ async def basketball_cmd(message: types.Message):
     text = message.text.lower().strip()
     user_id = message.from_user.id
 
-    # Получаем игрока
     player = await get_player(user_id, message.from_user.first_name, message.from_user.username)
     mention = await get_mention(user_id, message.from_user.first_name)
 
@@ -69,35 +67,28 @@ async def basketball_cmd(message: types.Message):
     basket_msg = await message.answer_dice(emoji="🏀")
     await asyncio.sleep(3)
 
-    result = basket_msg.dice.value  # ← ВАЖНО: ТОЛЬКО ЭТО!
-
+    result = basket_msg.dice.value
     player.games_played += 1
 
     # -------------------------
-    # ЛОГИКА (ЧЕСТНО ПО АНИМАЦИИ)
+    # ЧЕСТНАЯ ЛОГИКА
     # -------------------------
 
-    # ❌ 1–3 → ПРОМАХ
+    # ❌ ПРОМАХ
     if result <= 3:
         lose = bet
         player.money -= lose
         await save_player(player)
         await message.answer(f"{mention} | Промах! {emoji.sds}\n-{lose}$")
 
-    # 🟡 4–5 → КОЛЬЦО (подкрутка)
+    # 🟡 ПОПАДАНИЕ (КОЛЬЦО)
     elif result <= 5:
-        if random.randint(1, 100) <= 70:  # 70% слив
-            lose = bet
-            player.money -= lose
-            await save_player(player)
-            await message.answer(f"{mention} | Почти попал {emoji.sd}\n-{lose}$")
-        else:
-            win = int(bet * 0.5)
-            player.money += win
-            await save_player(player)
-            await message.answer(f"{mention} | Касание кольца {emoji.spin}\n+{win}$")
+        win = int(bet * 0.5)
+        player.money += win
+        await save_player(player)
+        await message.answer(f"{mention} | Попал! {emoji.spin}\n+{win}$")
 
-    # 🟢 6 → ЧИСТОЕ ПОПАДАНИЕ (ВСЕГДА ВЫИГРЫШ)
+    # 🟢 ЧИСТОЕ ПОПАДАНИЕ
     else:
         win = bet
         player.money += win
