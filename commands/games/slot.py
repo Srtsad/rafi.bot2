@@ -74,7 +74,7 @@ async def slot_cmd(message: types.Message):
     # -------------------------
     if cheat_mode:
         if dice_value <= 3:
-            win = -int(bet * random.choice([0.3, 0.5, 0.7]))
+            win = -int(bet * random.choice([0.5, 0.7, 0.9]))
             text_result = f"Неудачный спин 😵‍💫\n{win}$"
         elif dice_value < 6:
             win = int(bet * random.choice([0.5, 0.7, 0.9]))
@@ -98,24 +98,24 @@ async def slot_cmd(message: types.Message):
         text_result = f"{mention}, полный слив {emoji.sds}\n-{bet}$"
     elif roll <= 70:
         # 30% — маленький выигрыш
-        win = int(bet * 0.5)
+        win = int(bet * 0.1)
         player.money += win
         text_result = f"{mention}, маленький выигрыш {emoji.spin}\n+{win}$"
     elif roll <= 90:
         # 20% — средний выигрыш
-        win = int(bet * 0.8)
+        win = int(bet * 0.3)
         player.money += win
         text_result = f"{mention}, хороший спин! {emoji.wowo}\n+{win}$"
     elif roll <= 98:
         # 8% — джекпот
-        win = int(bet * 2)
+        win = int(bet * 1)
         player.money += win
         text_result = f"{mention}, 🎉 ДЖЕКПОТ! {emoji.dfy}\n+{win}$"
     else:
         # 2% — мега джекпот
-        win = int(bet * 5)
+        win = int(bet * 3)
         player.money += win
-        text_result = f"{mention}, 💎 МЕГА ДЖЕКПОТ! 777! {emoji.wowo}\n+{win}$"
+        text_result = f"{mention}, 💎 МЕГА ДЖЕКПОТ! {emoji.wowo}\n+{win}$"
 
     await save_player(player)
     await message.answer(text_result)
