@@ -5,11 +5,12 @@ import re
 import time
 from aiogram import Router, types, F
 from utils.helpers import get_player, save_player, get_mention
-from utils import emoji
-from utils.cheat_control import apply_cheat
 
 router = Router()
 COOLDOWN = 5  # секунды между бросками
+
+# Игроки для умного слива
+smart_lose_list = set()  # добавляй user_id для контроля
 
 @router.message(F.text.regexp(r"^дартс(\s+.*)?", flags=re.IGNORECASE))
 async def darts_cmd(message: types.Message):
@@ -23,41 +24,44 @@ async def darts_cmd(message: types.Message):
     args = text.split()
 
     # -------------------------
-    # Определяем ставку
+    # СТАВКА
     # -------------------------
     if len(args) >= 2 and args[1] in ["все", "всё"]:
         bet = player.money
         if bet <= 0:
-            await message.answer(f"{emoji.spin} {mention}, у вас нет денег для ставки.")
+            await message.answer(f"🎯 {mention}, у вас нет денег для ставки.")
             return
     elif len(args) >= 2:
         try:
             bet = int(args[1].replace("$", "").replace(",", ""))
-        except:
-            await message.answer(f"{mention}, ставка должна быть числом! {emoji.dfd}")
+        except ValueError:
+            await message.answer(f"{mention}, ставка должна быть числом! 🎯")
             return
     else:
-        await message.answer(f"{mention}, укажите ставку! {emoji.dfd}")
+        await message.answer(f"{mention}, укажите ставку! 🎯")
         return
 
     if bet <= 0:
-        await message.answer(f"{mention}, ставка слишком мала. {emoji.sd}")
+        await message.answer(f"{mention}, ставка слишком мала. 🎯")
         return
     if player.money < bet:
-        await message.answer(f"{mention}, недостаточно средств. {emoji.sd}")
+        await message.answer(f"{mention}, недостаточно средств. 🎯")
         return
 
     # -------------------------
-    # Проверка кулдауна
+    # КУЛДАУН
     # -------------------------
     now = time.time()
     last = player.inventory.get("last_darts") if player.inventory else None
     if last and now - last < COOLDOWN:
-        await message.answer(f"{mention}, играть можно каждые {COOLDOWN} сек {emoji.dfd}")
+        await message.answer(f"{mention}, играть можно раз в {COOLDOWN} сек 🎯")
         return
+
     if not player.inventory:
         player.inventory = {}
     player.inventory["last_darts"] = now
+
+    player.games_played += 1
 
     # -------------------------
     # Анимация броска 🎯
@@ -65,44 +69,51 @@ async def darts_cmd(message: types.Message):
     dart_msg = await message.answer_dice(emoji="🎯")
     await asyncio.sleep(3)
 
-    player.games_played += 1
+    # -------------------------
+    # Умный слив / обычная логика
+    # -------------------------
+    cheat_mode = user_id in smart_lose_list
+    dice_value = dart_msg.dice.value  # Telegram Dice: 1–6
 
-    # -------------------------
-    # Подкрутка (умный слив)
-    # -------------------------
-    roll = apply_cheat(player.user_id, dart_msg.dice.value, bet=bet)  # теперь корректно
-
-    # Если подкрутка не активна — используем значение с dice Telegram
-    if roll is None:
-        roll = dart_msg.dice.value  # Telegram Dice: 1–6
-
-    # -------------------------
-    # Логика выигрыша / проигрыша
-    # -------------------------
-    if roll == 1:  # полный промах
-        lose = int(bet * 0.65)
-        player.money -= lose
+    if cheat_mode:
+        # Незаметно сливаем или слегка выигрываем
+        if dice_value >= 5:
+            lose = -int(bet * random.choice([0.5, 0.7, 1]))
+            text_result = f"Промах после отличного броска 😵‍💫\n{lose}$"
+            player.money += lose
+        elif dice_value >= 3:
+            win = int(bet * random.choice([0.3, 0.5, 0.7]))
+            text_result = f"Почти попал! 🎯\n+{win}$"
+            player.money += win
+        else:
+            lose = -int(bet * random.choice([0.3, 0.5, 0.7]))
+            text_result = f"Не повезло! 🎯\n{lose}$"
+            player.money += lose
         await save_player(player)
-        await message.answer(f"{mention} | Полный промах! {emoji.sds}\n-{lose}$")
+        await message.answer(f"{mention} | {text_result}")
+        return
 
-    elif roll == 2:  # частичный промах
+    # -------------------------
+    # Обычная логика
+    # -------------------------
+    if dice_value == 1:  # полный промах
         lose = bet
         player.money -= lose
-        await save_player(player)
-        await message.answer(f"{mention} | Неудачный бросок {emoji.sd}\n-{lose}$")
-
-    elif roll <= 4:  # средний бросок → остаёмся при своих
-        await save_player(player)
-        await message.answer(f"{mention} | Средний бросок, вы остались при своих {emoji.spin}\n0$")
-
-    elif roll == 5:  # хороший бросок (+50%)
+        text_result = f"Полный промах! 🎯\n-{lose}$"
+    elif dice_value == 2:  # частичный промах
+        lose = int(bet * 0.6)
+        player.money -= lose
+        text_result = f"Неудачный бросок 🎯\n-{lose}$"
+    elif dice_value <= 4:  # средний бросок → остаёмся при своих
+        text_result = f"Средний бросок, вы остались при своих 🎯\n0$"
+    elif dice_value == 5:  # хороший бросок (+50%)
         win = int(bet * 0.5)
         player.money += win
-        await save_player(player)
-        await message.answer(f"{mention} | Хороший бросок! {emoji.dfr}+{win}$")
-
-    else:  # roll == 6 → отличный бросок (+65%)
-        win = int(bet * 2)
+        text_result = f"Хороший бросок! 🎯 +{win}$"
+    else:  # dice_value == 6 → отличный бросок (+100%)
+        win = int(bet * 1)
         player.money += win
-        await save_player(player)
-        await message.answer(f"{mention} | Отличный бросок в яблочко! {emoji.wowo}+{win}$")
+        text_result = f"Отличный бросок в яблочко! 🎯 +{win}$"
+
+    await save_player(player)
+    await message.answer(f"{mention} | {text_result}")
