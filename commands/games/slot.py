@@ -53,12 +53,10 @@ async def slot_cmd(message: types.Message):
     now = time.time()
     if not player.inventory:
         player.inventory = {}
-
     last = player.inventory.get("last_slot")
     if last and now - last < COOLDOWN:
         await message.answer(f"{mention}, играть можно раз в {COOLDOWN} секунд {emoji.akes}")
         return
-
     player.inventory["last_slot"] = now
 
     # -------------------------
@@ -75,15 +73,12 @@ async def slot_cmd(message: types.Message):
     dice_value = slot_msg.dice.value  # Telegram Dice 1-6
 
     if cheat_mode:
-        if dice_value <= 2:
+        if dice_value <= 3:
             win = -int(bet * random.choice([0.3, 0.5, 0.7]))
             text_result = f"Неудачный спин 😵‍💫\n{win}$"
-        elif dice_value <= 4:
+        else:
             win = int(bet * random.choice([0.2, 0.3, 0.5]))
             text_result = f"Почти выигрыш! {emoji.spin}\n+{win}$"
-        else:
-            win = -int(bet * random.choice([0.5, 0.7, 1]))
-            text_result = f"Слив после крутого спина 😵‍💫\n{win}$"
         player.money += win
         await save_player(player)
         await message.answer(f"{mention} | {text_result}")
@@ -95,26 +90,26 @@ async def slot_cmd(message: types.Message):
     roll = random.randint(1, 100)
 
     if roll <= 40:
-        # Полный слив
+        # 40% — слив
         player.money -= bet
         text_result = f"{mention}, полный слив {emoji.sds}\n-{bet}$"
     elif roll <= 70:
-        # x1.5
+        # 30% — маленький выигрыш
         win = int(bet * 1.5)
         player.money += win
-        text_result = f"{mention}, удар норм, но не очень {emoji.spin}\n+{win}$"
+        text_result = f"{mention}, маленький выигрыш {emoji.spin}\n+{win}$"
     elif roll <= 90:
-        # x2
+        # 20% — средний выигрыш
         win = bet * 2
         player.money += win
-        text_result = f"{mention}, давай почти хороший удар! {emoji.wowo}\n+{win}$"
+        text_result = f"{mention}, нормальный спин! {emoji.wowo}\n+{win}$"
     elif roll <= 98:
-        # x3
+        # 8% — джекпот
         win = bet * 3
         player.money += win
-        text_result = f"{mention}, штанга! Минус 50% {emoji.dfy}\n+{win}$"
+        text_result = f"{mention}, 🎉 ДЖЕКПОТ! {emoji.dfy}\n+{win}$"
     else:
-        # x5 — Мега джекпот, при условии “777” :)
+        # 2% — мега джекпот 777
         win = bet * 5
         player.money += win
         text_result = f"{mention}, 💎 МЕГА ДЖЕКПОТ! 777! {emoji.wowo}\n+{win}$"
