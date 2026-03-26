@@ -627,48 +627,6 @@ async def clan_treasury(message: types.Message):
             return await message.answer(f"💰 В казне клана: {clan.money}$")
 
         # ======================
-        # СНЯТЬ ДЕНЬГИ
-        # ======================
-        if parts[2] == "снять":
-
-            if member.rank < 4:
-                return await message.answer("⚠️ Ваш ранг не позволяет снимать с казны")
-
-            if len(parts) < 4:
-                return await message.answer("⚠️ Использование: клан казна снять [сумма/всё]")
-
-            # снять всё
-            if parts[3] in ["всё", "все", "all"]:
-                amount = clan.money
-
-                if amount <= 0:
-                    return await message.answer("⚠️ В казне нет денег")
-
-                clan.money = 0
-                player.money += amount
-
-            else:
-                try:
-                    amount = int(parts[3])
-                except ValueError:
-                    return await message.answer("⚠️ Сумма должна быть числом")
-
-                if amount <= 0:
-                    return await message.answer("⚠️ Сумма должна быть больше 0")
-
-                if clan.money < amount:
-                    return await message.answer("⚠️ В казне недостаточно денег")
-
-                clan.money -= amount
-                player.money += amount
-
-            session.add(clan)
-            session.add(player)
-            await session.commit()
-
-            return await message.answer(f"💰 Вы сняли {amount}$ из казны")
-
-        # ======================
         # ПОЛОЖИТЬ ВСЁ
         # ======================
         if parts[2] in ["всё", "все", "all"]:
