@@ -11,7 +11,7 @@ def start_keyboard() -> InlineKeyboardMarkup:
         [
             InlineKeyboardButton(
                 text="➕ Добавить бота в чат",
-                url="https://t.me/RafiBot?startgroup=true"
+                url="https://t.me/RafiGamebot?startgroup=true"
             )
         ],
         # 🔹 Чат и поддержка
