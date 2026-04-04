@@ -8,10 +8,14 @@ from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
 
 router = Router()
-COOLDOWN = 10
+COOLDOWN = 5
+
+# анти-спам во время игры
+active_bowling_games = set()
 
 # Можно тут хранить игроков, которых поджидает “умный слив”
-smart_lose_list = set()  # добавляй user_id для контроля
+smart_lose_list = set()
+
 
 @router.message(F.text.regexp(r"^боулинг(\s+.*)?", flags=re.IGNORECASE))
 async def bowling_cmd(message: types.Message):
@@ -20,6 +24,11 @@ async def bowling_cmd(message: types.Message):
 
     player = await get_player(user_id, message.from_user.first_name, message.from_user.username)
     mention = await get_mention(user_id, message.from_user.first_name)
+
+    # 🔥 БЛОК ЕСЛИ УЖЕ ИГРАЕТ
+    if user_id in active_bowling_games:
+        await message.answer(f"{mention}, подожди окончания броска 🎳")
+        return
 
     args = text.split()
 
@@ -62,64 +71,71 @@ async def bowling_cmd(message: types.Message):
     if not player.inventory:
         player.inventory = {}
 
-    player.inventory["last_bowling"] = now
+    # 🔥 НАЧАЛИ ИГРУ — БЛОКИРУЕМ
+    active_bowling_games.add(user_id)
 
-    # -------------------------
-    # БРОСОК 🎳
-    # -------------------------
-    bowl_msg = await message.answer_dice(emoji="🎳")
-    await asyncio.sleep(3)
+    try:
+        # -------------------------
+        # БРОСОК 🎳
+        # -------------------------
+        bowl_msg = await message.answer_dice(emoji="🎳")
+        await asyncio.sleep(3)
 
-    result = bowl_msg.dice.value
-    player.games_played += 1
+        result = bowl_msg.dice.value
+        player.games_played += 1
 
-    # -------------------------
-    # ЛОГИКА "ПОДНЯТЬ → СЛИТЬ"
-    # -------------------------
-    pins_mapping = {1: 0, 2: 1, 3: 7, 4: 8, 5: 9, 6: 10}
-    pins = pins_mapping[result]
+        # -------------------------
+        # ЛОГИКА "ПОДНЯТЬ → СЛИТЬ"
+        # -------------------------
+        pins_mapping = {1: 0, 2: 1, 3: 7, 4: 8, 5: 9, 6: 10}
+        pins = pins_mapping[result]
 
-    # Определяем, делать ли "умный слив"
-    cheat_mode = user_id in smart_lose_list
+        cheat_mode = user_id in smart_lose_list
 
-    if cheat_mode:
-        # Сначала даем игроку хорошие плюсы
-        if pins >= 4 and pins < 6:
-            win = int(bet * random.choice([0.5, 0.7, 0.9]))
-            text_result = f"Ого! Отличный бросок! {emoji.wowo}\n+{win}$"
-        # Потом незаметно сливаем
-        elif pins >= 6:
-            win = -int(bet * random.choice([0.5, 0.7, 1]))
-            text_result = f"Промах после страйка 😵‍💫\n{win}$"
+        if cheat_mode:
+            if pins >= 4 and pins < 6:
+                win = int(bet * random.choice([0.5, 0.7, 0.9]))
+                text_result = f"Ого! Отличный бросок! {emoji.wowo}\n+{win}$"
+            elif pins >= 6:
+                win = -int(bet * random.choice([0.5, 0.7, 1]))
+                text_result = f"Промах после страйка 😵‍💫\n{win}$"
+            else:
+                win = -int(bet * random.choice([0.3, 0.5, 0.7]))
+                text_result = f"Не повезло! {emoji.sds}\n{win}$"
+            player.money += win
+
         else:
-            win = -int(bet * random.choice([0.3, 0.5, 0.7]))
-            text_result = f"Не повезло! {emoji.sds}\n{win}$"
-        player.money += win
-    else:
-        # Обычная логика (честная)
-        if pins == 0:
-            lose = bet
-            player.money -= lose
-            text_result = f"Не сбил ни одной кегли {emoji.sds}\n-{lose}$"
-        elif pins == 1:
-            lose = int(bet * 0.6)
-            player.money -= lose
-            text_result = f"Сбил одну кеглю {emoji.sds}\n-{lose}$"
-        elif pins == 7:
-            lose = int(bet * 0.2)
-            player.money -= lose
-            text_result = f"Сбил несколько, но слабовато {emoji.spin}\n-{lose}$"
-        elif pins == 8:
-            win = int(bet * 0.2)
-            player.money += win
-            text_result = f"Осталось 2 кегли, неплохо {emoji.spin}\n+{win}$"
-        elif pins == 9:
-            win = int(bet * 0.4)
-            player.money += win
-            text_result = f"Осталась 1 кегля, почти страйк {emoji.wowo}\n+{win}$"
-        else:  # 10
-            win = int(bet * 1)
-            player.money += win
-            text_result = f"СТРАЙК! {emoji.wowo}\n+{win}$"
+            if pins == 0:
+                lose = bet
+                player.money -= lose
+                text_result = f"Не сбил ни одной кегли {emoji.sds}\n-{lose}$"
+            elif pins == 1:
+                lose = int(bet * 0.6)
+                player.money -= lose
+                text_result = f"Сбил одну кеглю {emoji.sds}\n-{lose}$"
+            elif pins == 7:
+                lose = int(bet * 0.2)
+                player.money -= lose
+                text_result = f"Сбил несколько, но слабовато {emoji.spin}\n-{lose}$"
+            elif pins == 8:
+                win = int(bet * 0.2)
+                player.money += win
+                text_result = f"Осталось 2 кегли, неплохо {emoji.spin}\n+{win}$"
+            elif pins == 9:
+                win = int(bet * 0.4)
+                player.money += win
+                text_result = f"Осталась 1 кегля, почти страйк {emoji.wowo}\n+{win}$"
+            else:
+                win = int(bet * 1)
+                player.money += win
+                text_result = f"СТРАЙК! {emoji.wowo}\n+{win}$"
+
+        # 🔥 КУЛДАУН ТЕПЕРЬ ПРАВИЛЬНО — ПОСЛЕ ИГРЫ
+        player.inventory["last_bowling"] = time.time()
+
         await save_player(player)
         await message.answer(f"{mention} | {text_result}")
+
+    finally:
+        # 🔥 ВСЕГДА РАЗБЛОКИРУЕМ
+        active_bowling_games.discard(user_id)
