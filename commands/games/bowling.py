@@ -8,7 +8,7 @@ from utils.helpers import get_player, save_player, get_mention
 from utils import emoji
 
 router = Router()
-COOLDOWN = 5
+COOLDOWN = 10
 
 # Можно тут хранить игроков, которых поджидает “умный слив”
 smart_lose_list = set()  # добавляй user_id для контроля
