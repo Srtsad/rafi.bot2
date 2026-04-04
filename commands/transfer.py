@@ -8,7 +8,7 @@ from sqlalchemy import or_
 
 router = Router()
 
-DAILY_LIMIT = Decimal("100000000")  # 15 млн в день
+DAILY_LIMIT = Decimal("1000000000000")  # 15 млн в день
 
 # ===== Сброс лимита и сохранение в базу =====
 async def check_reset(player: User):
