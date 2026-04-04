@@ -10,7 +10,8 @@ from utils.helpers import get_mention
 router = Router()
 
 BOOST_TIME = 3600
-
+SHOOT_COOLDOWN = 5
+shoot_cooldowns = {}
 BOOSTS = {
     "нож": {"key": "knife", "price": 3500000, "редкая": 0, "эпик": 1, "мифик": 43, "легендарка": 100},
     "жилет": {"key": "vest", "price": 2500000, "редкая": 0, "эпик": 1, "мифик": 0, "легендарка": 100},
@@ -443,13 +444,26 @@ async def back_profile(call: CallbackQuery):
         )
 
 
-# ======================
-# стрельба
-# ======================
 @router.message(F.text.lower() == "стрелять")
 async def shoot(message: types.Message):
+    user_id = message.from_user.id
+
+    # ❌ игнор пересланных сообщений (анти-спам)
+    if message.forward_date:
+        return
+
+    now = time.time()
+
+    # ❌ КД 5 сек
+    last = shoot_cooldowns.get(user_id)
+    if last and now - last < SHOOT_COOLDOWN:
+        await message.answer(f"⏳ Подожди {int(SHOOT_COOLDOWN - (now - last))} сек")
+        return
+
+    shoot_cooldowns[user_id] = now
+
     async with async_session() as session:
-        user = await get_hunt_user(session, message.from_user.id)
+        user = await get_hunt_user(session, user_id)
 
         if user.ammo <= 0:
             await message.answer("❌ Нет патронов")
@@ -457,8 +471,11 @@ async def shoot(message: types.Message):
 
         user.ammo -= 1
 
-        # Определяем шанс и редкость добычи
+        # -------------------------
+        # РАНДОМ РЕДКОСТИ
+        # -------------------------
         rarity_roll = random.randint(1, 100)
+
         if rarity_roll <= 50:
             rarity = "обычная"
         elif rarity_roll <= 75:
@@ -470,35 +487,35 @@ async def shoot(message: types.Message):
         else:
             rarity = "легендарка"
 
-        # Добавляем бонусы от бустов
+        # бусты
         bonus = apply_boosts(user, rarity)
-        rarity_roll += bonus
+        rarity_roll = min(100, rarity_roll + bonus)
 
-        if rarity_roll > 100:
-            rarity_roll = 100
-
-        # Выбираем добычу
+        # -------------------------
+        # ДОБЫЧА
+        # -------------------------
         loot_list = LOOT_EVENTS.get(rarity, [])
+
         if loot_list:
             loot_item = random.choice(loot_list)
+
             if isinstance(loot_item, tuple):
                 text, item_name = loot_item
             else:
                 text = loot_item
                 item_name = None
 
-            # Добавляем добычу в инвентарь
             if item_name:
                 user.loot[item_name] = user.loot.get(item_name, 0) + 1
-                user.kills += 1  # ✅ Увеличиваем количество убитых животных
+                user.kills += 1
 
-            await message.answer(f"{text}\n💰 Добыча: {item_name if item_name else 'ничего'}")
+            await message.answer(
+                f"{text}\n💰 Добыча: {item_name if item_name else 'ничего'}"
+            )
         else:
-            # Промах
             miss_text = random.choice(LOOT_EVENTS["miss"])
             await message.answer(miss_text)
 
-        # Сохраняем изменения
         session.add(user)
         await session.commit()
 # ======================
